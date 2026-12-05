@@ -47,7 +47,7 @@ OBSERVABILITY: dict[str, dict[str, Any]] = {
 RISK_CRITERIA: dict[str, list[str]] = {
     "later_nights": ["C4"], "later_mornings": ["C4", "C6"], "shorter_quiet": ["C4"],
     "night_use": ["C4", "C1"], "more_use": ["C1"], "less_use": ["C6", "C1"],
-    "fewer_chats": ["C2", "C1"], "fewer_sites": ["C2"], "sensitive_sites": ["C9"],
+    "fewer_chats": ["C2", "C1"], "fewer_calls": ["C2", "C1"], "fewer_sites": ["C2"], "sensitive_sites": ["C9"],
 }
 
 

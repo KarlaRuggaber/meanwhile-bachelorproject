@@ -24,7 +24,7 @@ from typing import Any, Callable
 import numpy as np
 import pandas as pd
 
-from . import orgs, sites
+from . import calls, orgs, sites
 from .observed import drop_isolated_night
 from .partitions import partition_start
 
@@ -210,7 +210,8 @@ def active_slots(bins: dict[str, Any], options: InUseOptions) -> dict[str, np.nd
     """Per device (by name) the slots it was in use in, by the person's organisation rule (the device's
     own cutoff, else the person's; hostless packets too when set). For the devices of the laptop night
     rule (options.night_isolated) a lone slot between 00:00 and 06:00 does not count, after the
-    hostless packets, as in the portal (observed._orgs_active)."""
+    hostless packets. The slots of the device's calls (bins["calls"]) always count, after that rule,
+    as in the portal (observed._orgs_active and observed.build)."""
     n_bins = 24 * 60 // _ACTIVITY_BIN_MIN
     cutoffs = dict(options.device_cutoffs)
     hostless = bins.get("orgs_hostless_devices") or {}
@@ -222,6 +223,12 @@ def active_slots(bins: dict[str, Any], options: InUseOptions) -> dict[str, np.nd
         if dev in options.night_isolated:
             a = np.asarray(drop_isolated_night(a.tolist(), _ACTIVITY_BIN_MIN), dtype=bool)
         active[dev] = a
+    by_dev: dict[str, list[dict[str, Any]]] = {}
+    for c in bins.get("calls") or []:
+        by_dev.setdefault(c["device"], []).append(c)
+    for dev, cs in by_dev.items():
+        on = np.asarray(calls.call_bins(cs, _ACTIVITY_BIN_MIN, n_bins), dtype=bool)
+        active[dev] = active.get(dev, np.zeros(n_bins, dtype=bool)) | on
     return active
 
 
@@ -246,6 +253,27 @@ def _sites(df_day: pd.DataFrame, day: date, ip_to_device: dict[str, str], bins: 
     """The sites of the day; for a person with the organisation rule and a cutoff also within use."""
     active = active_slots(bins, options) if options.cutoff > 0 and "orgs_devices" in bins else None
     return sites.day_sites(df_day, day, ip_to_device, active, options.exclude)
+
+
+CALL_COLUMNS = ["Timestamp", "Protocol", "Source IP", "Destination IP", "Source Port", "Destination Port", "Length",
+                "IsDNS", "DNS_ANS_IPS", "DNS_ANS_NAME"]
+
+
+def call_rows(df: pd.DataFrame, day: date) -> pd.DataFrame:
+    """The day's UDP packets and DNS answers for calls.py, before any background or criteria filter."""
+    if df.empty or "Timestamp" not in df.columns or "Protocol" not in df.columns:
+        return pd.DataFrame(columns=CALL_COLUMNS)
+    keep = df["Protocol"].astype(str).str.upper().eq("UDP")
+    out = df.loc[keep, [c for c in CALL_COLUMNS if c in df.columns]].copy()
+    out["Timestamp"] = pd.to_datetime(out["Timestamp"], errors="coerce")
+    start = pd.Timestamp(day)
+    return out[(out["Timestamp"] >= start) & (out["Timestamp"] < start + pd.Timedelta(days=1))]
+
+
+def day_calls(raw: pd.DataFrame, day: date, ip_to_device: dict[str, str], ips: list[str] | None = None
+              ) -> list[dict[str, Any]]:
+    """The calls of the day (calls.py) on the unfiltered packets of the devices shown."""
+    return calls.day_calls(filter_devices(call_rows(raw, day), ips), day, ip_to_device)
 
 
 def prepare_day(df: pd.DataFrame, day: date, code: MetricCode,
@@ -449,6 +477,7 @@ def compute_day(files: list[Path], day: date, history: pd.DataFrame, code: Metri
     prev_all, prev_used = _prev_evening(prev_files, day, code, ip_to_device, ips, options)
     raw = read_partitions(files)
     n_raw = int(len(raw))
+    calls_today = day_calls(raw, day, ip_to_device, ips)
     df_day = prepare_day(raw, day, code, options, kinds)
     del raw
     local_ips = local_ip_counts(df_day)
@@ -456,10 +485,12 @@ def compute_day(files: list[Path], day: date, history: pd.DataFrame, code: Metri
     if df_day.empty:
         row: dict[str, Any] = {"Date": pd.Timestamp(day)}
         bins = activity_bins(df_day, day, ip_to_device, options)
+        bins["calls"] = calls_today
         first = last = None
     else:
         row = compute_metric_row(df_day, day, history, code, prev_all)
         bins = activity_bins(df_day, day, ip_to_device, options)
+        bins["calls"] = calls_today          # before the sites: a call's slots are use (active_slots)
         bins["site_visits"] = site_visits(df_day, day, code.site_groups)
         bins["sites"] = _sites(df_day, day, ip_to_device, bins, options)
         first = df_day["Timestamp"].iloc[0].isoformat()
@@ -515,9 +546,11 @@ def activity_for_day(files: list[Path], day: date, code: MetricCode,
     """Only the traffic summary of a day (for days whose metrics come from a daily table)."""
     raw = read_traffic(files)
     n_raw = int(len(raw))
+    calls_today = day_calls(raw, day, ip_to_device)
     df_day = prepare_day(raw, day, code, options)
     del raw
     bins = activity_bins(df_day, day, ip_to_device, options)
+    bins["calls"] = calls_today
     out = {
         "local_ips": local_ip_counts(df_day),
         "activity": {**bins, "site_visits": site_visits(df_day, day, code.site_groups),

@@ -34,7 +34,7 @@ from datetime import date, timedelta
 from statistics import NormalDist
 from typing import Any, Callable, Iterable
 
-from . import metric_names
+from . import calls as call_detection, metric_names
 
 BIN_MIN = 5
 BINS_PER_DAY = 24 * 60 // BIN_MIN
@@ -77,6 +77,9 @@ UNKNOWN_SHARE_NOTE = 0.5      # more traffic than this without a hostname: the c
 # Tracks derived from "in use": compared with a reference group only when it uses the same rule.
 IN_USE_TRACKS = frozenset({"quiet_start", "quiet_end", "quiet_hours", "online_hours", "night_minutes",
                            "quiet_start_sd7"})
+# Tracks never compared with a reference group: the scripted people make no calls, so their pooled range would be
+# zero and every real call "more than typical".
+NO_REFERENCE_TRACKS = frozenset({"call_minutes"})
 
 
 @dataclass(frozen=True)
@@ -96,6 +99,7 @@ TRACKS: list[Track] = [
     Track("online_hours", "Time in use", "h", 0.5, icon="clock"),
     Track("night_minutes", "Use at night (00–06)", "min", 15.0, icon="night-use"),
     Track("chat_sessions", "Chat sessions", "count", 1.0, icon="chat"),
+    Track("call_minutes", "Calls", "min", 5.0, icon="call"),
     Track("sites", "Different sites", "count", 5.0, icon="globe"),
     # SD of the went-quiet time over the last 7 nights (D5); compared with the baseline's rolling SD
     Track("quiet_start_sd7", "Irregular nights (spread of went quiet, 7 nights)", "min", 10.0, icon="irregular"),
@@ -128,12 +132,17 @@ RISKS: list[Risk] = [
     Risk("less_use", "Less time in use", "online_hours", -1, "devices were in use less than usual"),
     Risk("fewer_chats", "Fewer chat sessions", "chat_sessions", -1, "had fewer chat sessions than usual",
          "More chat sessions", "had more chat sessions than usual"),
+    Risk("fewer_calls", "Less time on calls", "call_minutes", -1, "spent less time on calls than usual",
+         "More time on calls", "spent more time on calls than usual"),
     Risk("fewer_sites", "Fewer different sites", "sites", -1, "used fewer different sites than usual",
          "More different sites", "used more different sites than usual"),
     Risk("irregular_nights", "Irregular nights", "quiet_start_sd7", +1,
          "went quiet at more irregular times than usual",
          "More regular nights", "went quiet at more regular times than usual"),
 ]
+# Off until a care plan switches them on: calls are zero on most days and have no ground truth yet (the app test,
+# process/inuse/apptest.template.csv), so a few calls in the baseline and a quiet week must not flag on their own.
+RISKS_OFF_BY_DEFAULT = frozenset({"fewer_calls"})
 CHANGE_ICON = "change"
 # Better days (expert call 03.12.: "Saturday evening you were in a better mood, what was going on?"): single days on
 # which a measure was clearly better than the person's usual range, so a "nothing ever changes" can be looked at
@@ -142,7 +151,7 @@ BETTER_WINDOW = 14
 BETTER_SHORT = {
     "later_nights": "earlier night", "later_mornings": "earlier morning",
     "shorter_quiet": "longer quiet window at night", "night_use": "less use at night",
-    "fewer_chats": "more chat sessions", "fewer_sites": "more different sites",
+    "fewer_chats": "more chat sessions", "fewer_calls": "more time on calls", "fewer_sites": "more different sites",
     "irregular_nights": "more regular nights",
 }
 
@@ -465,7 +474,7 @@ def track_values(days: list[dict[str, Any]], select: Callable[[dict[str, Any]], 
             continue
         for t in TRACKS:
             v = d["observed"].get(t.key)
-            if not t.sensitive and v is not None:
+            if not t.sensitive and t.key not in NO_REFERENCE_TRACKS and v is not None:
                 out.setdefault(t.key, []).append(v)
     return out
 
@@ -474,11 +483,12 @@ SENSITIVITY = {"strict": (1.0, 2), "standard": (DEVIATION_Z, FLAG_DAYS), "relaxe
 
 
 def risk_setting(focus: dict[str, Any] | None, risk_id: str) -> tuple[bool, float, int, str]:
-    """(enabled, deviation in SD, days needed among the last 7, sensitivity) for a risk."""
+    """(enabled, deviation in SD, days needed among the last 7, sensitivity) for a risk; on unless the care
+    plan switches it off, or off unless it switches it on (RISKS_OFF_BY_DEFAULT)."""
     f = (focus or {}).get(risk_id) or {}
     sens = f.get("sensitivity", "standard")
     z, need = SENSITIVITY.get(sens, SENSITIVITY["standard"])
-    return bool(f.get("enabled", True)), z, need, sens
+    return bool(f.get("enabled", risk_id not in RISKS_OFF_BY_DEFAULT)), z, need, sens
 
 
 REFERENCE_PHRASE = "than is typical for the reference group"
@@ -603,6 +613,11 @@ def build(days: list[dict[str, Any]], activity: list[dict[str, Any] | None],
         actives = [_orgs_active(a, active_orgs, active_hostless, device_cutoffs, night_isolated) for a in activity]
     else:
         actives = [_active((a or {}).get("total"), cutoff) for a in activity]
+    # a call is use, also when its relay has no hostname and the organisation rule would not count it (calls.py)
+    for i, a in enumerate(activity):
+        if actives[i] is not None and (a or {}).get("calls"):
+            on = call_detection.call_bins(a["calls"], BIN_MIN, BINS_PER_DAY)
+            actives[i] = [x or c for x, c in zip(actives[i], on)]
 
     for i, d in enumerate(days):
         act = actives[i]
@@ -620,11 +635,18 @@ def build(days: list[dict[str, Any]], activity: list[dict[str, Any] | None],
             "active_hourly": [sum(act[h * 12:(h + 1) * 12]) * BIN_MIN for h in range(24)] if act else None,
             "has_data": bool(act) and (d.get("packets_kept") or 0) > 0,
         }
+        day_calls = (activity[i] or {}).get("calls")
+        # None: a record from before the call detection, or a day without data; else the minutes (0: no call)
+        obs["call_minutes"] = (round(sum(c["minutes"] for c in day_calls), 1)
+                               if day_calls is not None and obs["has_data"] else None)
+        obs["calls"] = ([{"start": c["start"], "minutes": c["minutes"], "video": c["video"]} for c in day_calls]
+                        if day_calls and obs["has_data"] else [])
         unknown = (activity[i] or {}).get("orgs_unknown_share")
         if by_orgs and not active_hostless and unknown is not None and unknown > UNKNOWN_SHARE_NOTE and obs["has_data"]:
             # calls, games and apps with their own DNS reach bare addresses: they cannot be counted
             obs["in_use_note"] = (f"{round(unknown * 100)} % of the traffic had no hostname, so use "
-                                  "such as calls may be missing from the time in use.")
+                                  "such as games may be missing from the time in use (calls to a known relay or "
+                                  "STUN port are counted).")
         sens = sensitive_metrics(m, metric_baseline)
         visits = {g: {k: x for k, x in v.items() if k != "spans"}          # spans: for sites.help_visits only
                   for g, v in ((activity[i] or {}).get("site_visits") or {}).items()}

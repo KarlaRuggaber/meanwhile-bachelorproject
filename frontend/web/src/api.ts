@@ -99,6 +99,8 @@ export interface DayObserved {
   quiet_start: number | null; quiet_end: number | null; quiet_hours: number | null;
   online_hours: number | null; night_minutes: number | null;
   chat_sessions: number | null; sites: number | null;
+  call_minutes?: number | null;       // minutes on calls (null: not measured on this day)
+  calls?: { start: number; minutes: number; video: boolean }[];   // start: minutes from midnight
   active_hourly: number[] | null;     // minutes in use per hour
   has_data: boolean;
   deviation: Record<string, number | null>;   // z against the person's usual range

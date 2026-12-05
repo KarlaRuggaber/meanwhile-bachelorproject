@@ -17,15 +17,15 @@ from typing import Any, Iterator
 
 import pandas as pd
 
-from . import daily, orgs, sites
+from . import calls, daily, orgs, sites
 
 
 def code_version(app_dir: Path) -> str:
     """Hash of the metric code (thesis app) and of this package's day computation (daily.py, the
-    organisation lists in orgs.py and the sites of a day in sites.py: a changed list recomputes every day, so days never mix lists)."""
+    organisation lists in orgs.py, the sites of a day in sites.py and its calls in calls.py: a changed list recomputes every day, so days never mix lists)."""
     h = hashlib.md5()
     files = sorted((Path(app_dir) / "metrics").glob("*.py")) + [Path(daily.__file__), Path(orgs.__file__),
-                                                                  Path(sites.__file__)]
+                                                                  Path(sites.__file__), Path(calls.__file__)]
     for p in files:
         h.update(p.name.encode())
         h.update(p.read_bytes())
