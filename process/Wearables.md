@@ -44,11 +44,27 @@ asleep" (Detail tab / UI).
   on their phone. Thierry has most likely done this already (Fitbit's migration deadline was May 2026).
 - **Data:** sleep with stages (deep, light, REM and **awake**, in 30-second steps), heart rate, resting heart rate,
   HRV, SpO2, steps and more, each behind its own scope (e.g. a read-only sleep scope).
-- **Restricted scopes:** Google classes the health scopes as **restricted**. Without Google's verification an app
-  may have **up to 100 users**; more would need a third-party security review. 100 is far more than we need.
+- **Up to 100 users without verification:** Google's setup page caps a new, unverified app at **100 users**, in
+  testing and in production; more would need a third-party security review. 100 is far more than we need.
+  Third-party write-ups call the health scopes **restricted**; Google's page does not say whether they are restricted
+  or sensitive. The Limited Use rules below apply to both.
 - **The 7-day trap:** while the app's consent screen is in **"Testing"**, Google lets the login expire **7 days**
   after consent, so the connection would break every week. Fix: **publish** the app ("In production") before
   connecting for real; it then stays an unverified app (the login screen shows a warning), which is fine for us.
+  Published, the login lasts until it is revoked or unused for about six months.
+- **Google's data rules (Limited Use):** data from sensitive and restricted scopes falls under the "Limited Use"
+  rules of Google's API Services User Data Policy:
+  - only for features the person sees in the portal;
+  - passed on to anyone else only to provide such a feature and **with the person's consent** (apart from
+    security, the law or a merger);
+  - **read by other people only with the person's explicit agreement** (apart from security and the law).
+  - For us: clinicians, and parents if wanted, may see a person's Fitbit data only once the person has agreed
+    (section 6, open question 2). The assistant sending it to Anthropic is a transfer that needs the same consent
+    (open question 3). So these are Google's conditions too, not only our consent text.
+- **Privacy policy and domain:** an app made available to the public must list a **privacy policy** link on its
+  consent screen. Google's verification also wants the home page and the privacy policy on a domain verified in
+  Google Search Console, which the tailnet address cannot be (Google cannot reach it). If publishing an unverified
+  app asks for this too, the home page and the privacy policy need a small public page, e.g. on GitHub Pages.
 - **Webhooks:** the Google Health API has webhooks, but they need an address reachable from the internet. Our portal
   is reachable only in the tailnet, and Tailscale Funnel is ruled out (the clinical portal would be public; see
   Notifications.md). So we **fetch the data every hour** instead.
@@ -58,13 +74,17 @@ asleep" (Detail tab / UI).
 ### To confirm with a test call before building
 
 These come from Google's docs and third-party write-ups and are to be confirmed with a first call (e.g. in the
-OAuth 2.0 Playground) before any code is written:
+OAuth 2.0 Playground) and while setting up the consent screen, before any code is written:
 
 - the switch-off of the legacy Fitbit Web API (2 November 2026; some sources give earlier dates);
-- the limit of 100 users for an unverified app with restricted scopes;
-- the 7-day expiry of logins while the app is in "Testing", and that publishing removes it;
 - whether the new sleep format has the time to fall asleep;
-- the exact scope names and the sleep data format.
+- the exact scope names and the sleep data format, and whether Google counts the scopes as restricted or sensitive;
+- what publishing an unverified app asks for: the privacy policy link, and whether its domain must be verified (the
+  tailnet address cannot be; see above);
+- that Google accepts the tailnet redirect URI (section 3), which only devices in the tailnet can reach.
+
+Already confirmed on Google's setup page (05.12.): an unverified app may have up to 100 users; in "Testing" the login
+expires after 7 days, and once published it lasts until revoked or unused for about six months.
 
 ## 3. Step 1: the Google Cloud project (Thierry or Karla, about 30 minutes)
 
@@ -72,6 +92,8 @@ OAuth 2.0 Playground) before any code is written:
    Google Health API** in it.
 2. **OAuth consent screen:**
    - app name, support e-mail, and the portal's address as the app's home;
+   - a **privacy policy** link: what is fetched, who sees it, how to disconnect, and the Limited Use rules
+     (section 2). If Google wants it on a verified domain, the home page and the policy go on a small public page;
    - **Data access:** add only the scopes we need: sleep read-only (later perhaps heart rate / HRV read-only);
    - **Audience:** add Thierry's Google Account as a test user;
    - then **publish** the app (In production), so the login does not expire after 7 days (section 2).
@@ -129,9 +151,12 @@ OAuth 2.0 Playground) before any code is written:
    - **the person:** their own sleep, in their words;
    - **clinicians:** everything;
    - **parents:** open (sleep yes, heart data no?).
+   - Under Google's Limited Use rules (section 2), clinicians and parents see it only once the person has agreed, so
+     the connect step asks for that explicitly.
 4. **Assistant (depends on open question 3 in section 12):** if allowed, it gets the Fitbit sleep per night, marked
    "from Fitbit", for clinicians and the person. It then goes to Anthropic like the rest of the data; the local model
-   avoids that, and the consent text has to say so. If not, the assistant gets no wearable data.
+   avoids that, and the consent text has to say so. Limited Use (section 2) allows that transfer only for a feature of
+   the portal and with the person's consent. If not allowed, the assistant gets no wearable data.
 5. **About the data:** new lines on what the wearable adds and what it does not. "Asleep" is the wearable's estimate,
    not a sleep lab's.
 
@@ -152,7 +177,9 @@ OAuth 2.0 Playground) before any code is written:
   - the data stays on the HP;
   - the client secret and tokens are owner-only and never in git.
 - **Consent:** Google's own consent screen covers sharing with our app. The portal's onboarding needs a sentence
-  too: what is fetched, who sees it, and how to disconnect.
+  too: what is fetched, who sees it, and how to disconnect. Because of Limited Use (section 2), the person agrees
+  explicitly that clinicians (and parents, if decided) see it and, if the assistant gets it, that it goes to
+  Anthropic. The privacy policy linked from Google's consent screen says the same (section 3).
 - **Personas:** the scripted personas have no wearable data. The feature only shows up for real people who connected
   an account.
 
@@ -178,10 +205,11 @@ OAuth 2.0 Playground) before any code is written:
 | Part | Time |
 |---|---|
 | Google Cloud project, consent screen, client, settings file | 30 min |
+| Privacy policy for the consent screen (on a public page if Google wants a verified domain) | ¼ day |
 | Connect flow and token storage (Google OAuth) | ½ day |
 | Hourly sync, storage, timer | ½–1 day |
 | Quiet-chart overlay, person view, About the data | ½ day |
-| Assistant context | ¼ day |
+| Assistant context (only if open question 3 is yes) | ¼ day |
 | Evaluation script and paragraph | ½ day |
 | **Total** | **about 2½–3 days** |
 
@@ -220,11 +248,13 @@ another tracker that writes into Health).
 ## 12. Open questions
 
 1. **Who connects:** only the person themselves, or also a clinician with the person present?
-2. **Parents:** should they see the Fitbit sleep? And heart data?
-3. **Assistant:** may it get the Fitbit data, which then goes to Anthropic?
+2. **Parents:** should they see the Fitbit sleep? And heart data? (Only with the person's explicit agreement; Limited
+   Use, section 2.)
+3. **Assistant:** may it get the Fitbit data, which then goes to Anthropic? (Besides our consent text, Google's
+   Limited Use rules apply; section 2.)
 4. **Phase 1:** only the sleep overlay in the quiet chart, with heart data later? (Recommended.)
 5. **Google account:** is Thierry's Fitbit linked to his Google Account and the Google Health app? And who creates the
-   Google Cloud project (and holds it)?
+   Google Cloud project (and holds it), and where does the privacy policy live?
 6. **Other wearables:** does anyone else in the study wear a WHOOP or an Apple Watch?
 
 ## 13. Sources
@@ -236,6 +266,8 @@ Fitbit / Google Health API:
 - [Google Health API: migration and API specifications](https://developers.google.com/health/migration/api-specifications)
 - [Google Health API: first call with the OAuth Playground](https://developers.google.com/health/codelabs/make-your-first-api-call-using-oauth2-playground)
 - [Google: OAuth production readiness (7-day tokens in Testing)](https://developers.google.com/identity/protocols/oauth2/production-readiness/overview)
+- [Google API Services User Data Policy (Limited Use, privacy policy)](https://developers.google.com/terms/api-services-user-data-policy)
+- [Google: verification requirements (authorized domains, home page, privacy policy)](https://support.google.com/cloud/answer/13464321)
 - [Validic: Fitbit to Google Health API migration timeline](https://help.validic.com/space/VCS/5535203416)
 - [Terra: how the new Google Health API works](https://tryterra.co/blog/everything-you-need-to-know-about-google-health-new-api)
 - [Thryve: Fitbit API deprecation](https://www.thryve.health/blog/fitbit-api-deprecation)
