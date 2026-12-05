@@ -230,9 +230,12 @@ class State:
                 "via": VIA_LABEL.get(ev["via"], ev["via"])}
 
     def screen_snapshot(self) -> dict[str, Any]:
+        """With each device's last VOLUME_S seconds, so a reload (a names switch, a delete, a reconnect) keeps the
+        graphs instead of starting them empty."""
         with self.lock:
             items = [(ip, ev) for ip, d in self.devices.items() for ev in d.events]
-            devices = [{"device": f"Device {d.n}", "n": d.n, "names": d.names} for d in self.devices.values()]
+            devices = [(ip, {"device": f"Device {d.n}", "n": d.n, "names": d.names}) for ip, d in self.devices.items()]
+        devices = [{**d, "volume": self.volume(ip)} for ip, d in devices]   # volume() takes the lock itself
         items.sort(key=lambda x: x[1]["ts"])
         return {"devices": devices, "names_default": self.names_default,
                 "events": [self.for_screen(ip, ev) for ip, ev in items[-RECENT_ON_OPEN:]]}
@@ -691,7 +694,7 @@ function row(e) {
 async function start() {
   const s = await (await fetch('/api/screen')).json();
   list.innerHTML = ''; tiles.innerHTML = ''; for (const k in series) delete series[k];
-  s.devices.forEach((d) => tile(d.device, d.n)); s.events.forEach(row); layout();
+  s.devices.forEach((d) => { tile(d.device, d.n); series[d.device].push(...(d.volume || [])); }); s.events.forEach(row); layout();
   const j = s.join || {};
   if (j.wifi) document.getElementById('ssid').textContent = j.wifi;
   if (j.password) document.getElementById('pw').textContent = j.password;

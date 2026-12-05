@@ -71,6 +71,16 @@ def test_bytes_per_device_and_second_down_and_up():
     assert s.volumes() == {"Device 1": [1500, 300]}
 
 
+def test_the_screen_loads_the_last_minute_of_volume_again():
+    """Review of PR 72: the screen reloads on every names switch, delete and reconnect; its graphs started empty."""
+    s = state(now=1010.5)
+    s.add_bytes(1009.7, "142.250.1.1", "10.42.0.120", 1500)
+    s.add_feed(feed("10.42.0.121", "instagram.com", 1010.0))      # a device with sites but no volume yet
+    devices = {d["device"]: d["volume"] for d in s.screen_snapshot()["devices"]}
+    assert len(devices["Device 1"]) == dl.VOLUME_S and devices["Device 1"][-1] == [1500, 0]
+    assert devices["Device 2"] == [[0, 0]] * dl.VOLUME_S
+
+
 def test_the_access_point_and_broadcasts_are_no_devices():
     """Review of PR 72: the AP (left out by its MAC only) and 10.42.0.255 got tiles through their volume."""
     ap = "8c:30:66:00:00:01"
