@@ -1,0 +1,15 @@
+[Unit]
+Description=Live demo: visitors see their traffic as it happens (frontend/deploy/demo-live; start by hand, never at boot)
+After=docker.service tapfeed@eno1.service
+Requires=docker.service
+
+[Service]
+# The demo firewall (port 80, demo clients limited) is on exactly while demo-live runs.
+ExecStartPre=/usr/local/bin/demo-firewall on
+ExecStart=/usr/local/bin/demo-live
+ExecStop=/usr/bin/docker stop cmn-demo-live
+ExecStopPost=/usr/local/bin/demo-firewall off
+Restart=on-failure
+# docker stop ends the container by signal; that is a normal stop, not a failure.
+SuccessExitStatus=130 137 143
+RestartSec=5

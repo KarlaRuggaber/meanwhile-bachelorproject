@@ -1,0 +1,37 @@
+#!/bin/bash
+# /usr/local/bin/demo-live: the live demo after the presentation (process/LiveDemo.md), started and stopped by hand
+# through cmn-demo-live.service (never enabled at boot). Runs from the portal's image, with:
+#   - tapfeed's feed folder (sites per device, read-only; DAC_READ_SEARCH because it belongs to tapmeta; the folder,
+#     not the file, so a replaced feed file is seen too),
+#   - a raw packet socket on the interfaces in DEMO_IFACES (bytes per device and second; CAP_NET_RAW only),
+#   - the portal's home (site kinds; read-only) and devices.real.csv (the study devices, left out).
+# Keeps everything in memory; writes nothing. Settings in /etc/default/cmn-demo-live (demo-live.env.example).
+# The firewall must let the demo devices reach port 80 on the HP while it runs (see the example file).
+set -euo pipefail
+CONF=/etc/default/cmn-demo-live
+[ -f "$CONF" ] && . "$CONF"
+DEMO_IFACES="${DEMO_IFACES:-eno1 wg0}"
+DEMO_INCLUDE="${DEMO_INCLUDE:-}"
+DEMO_EXCLUDE_MACS="${DEMO_EXCLUDE_MACS:-}"
+DEMO_MODULE="${DEMO_MODULE:-}"
+DEMO_PORT="${DEMO_PORT:-80}"
+DEMO_NAMES_DEFAULT="${DEMO_NAMES_DEFAULT:-on}"
+DEMO_WIFI_NAME="${DEMO_WIFI_NAME:-Meanwhile Demo}"
+DEMO_WIFI_PASSWORD="${DEMO_WIFI_PASSWORD:-}"
+DEMO_VISITOR_URL="${DEMO_VISITOR_URL:-http://10.42.0.1}"
+args=()
+for i in $DEMO_IFACES; do args+=(--iface "$i"); done
+for i in $DEMO_INCLUDE; do args+=(--include "$i"); done
+for m in $DEMO_EXCLUDE_MACS; do args+=(--exclude-mac "$m"); done
+# A newer demo_live.py than the image has (a test before the next portal deploy).
+mods=()
+[ -n "$DEMO_MODULE" ] && mods+=(-v "$DEMO_MODULE:/repo/frontend/backend/cmn_frontend/demo_live.py:ro")
+exec docker run --rm --name cmn-demo-live --network host --cap-drop ALL --cap-add NET_RAW --cap-add NET_BIND_SERVICE --cap-add DAC_READ_SEARCH \
+  -e TZ=Europe/Zurich -e CMN_DATA=/data -e CMN_HOME=/data/home -e CMN_CACHE=/data/cache \
+  -v /var/lib/tapcap/meta:/data/meta:ro \
+  -v /var/lib/cmn-portal-v3/home:/data/home:ro \
+  -v /etc/tapingest/devices.real.csv:/data/devices.real.csv:ro \
+  -v /opt/can-my-network/app_pcap_to_dsm5/app:/repo/app_pcap_to_dsm5/app:ro "${mods[@]}" \
+  cmn-portal-v3:latest python -m cmn_frontend.demo_live --feed /data/meta/feed.ndjson \
+  --exclude-devices /data/devices.real.csv --port "$DEMO_PORT" --names-default "$DEMO_NAMES_DEFAULT" \
+  --wifi-name "$DEMO_WIFI_NAME" --wifi-password "$DEMO_WIFI_PASSWORD" --visitor-url "$DEMO_VISITOR_URL" "${args[@]}"
