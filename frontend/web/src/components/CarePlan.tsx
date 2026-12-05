@@ -34,10 +34,10 @@ const PURPOSES: { id: CarePurpose; title: string; question: string; effect: stri
 const ALWAYS_ON = new Set(["sensitive_sites"]);
 
 /** Icon per risk, the same names the flags use (Icon contract, Feedback-v3-Plan §2). */
-type IconName = "moon" | "sunrise" | "clock" | "night-use" | "chat" | "globe" | "alert" | "irregular" | "change";
+type IconName = "moon" | "sunrise" | "clock" | "night-use" | "chat" | "call" | "globe" | "alert" | "irregular" | "change";
 const RISK_ICON: Record<string, IconName> = {
   later_nights: "moon", shorter_quiet: "moon", later_mornings: "sunrise", night_use: "night-use",
-  more_use: "clock", less_use: "clock", fewer_chats: "chat", fewer_sites: "globe",
+  more_use: "clock", less_use: "clock", fewer_chats: "chat", fewer_calls: "call", fewer_sites: "globe",
   irregular_nights: "irregular", sensitive_sites: "alert",
 };
 const ICON_PATH: Record<IconName, string> = {
@@ -46,6 +46,7 @@ const ICON_PATH: Record<IconName, string> = {
   clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2",
   "night-use": "M16 13.5A6.5 6.5 0 0 1 7.5 5a6.5 6.5 0 1 0 8.5 8.5zM19 18.5a1.5 1.5 0 1 0 0 .01",
   chat: "M4 5h16v10H9l-5 4z",
+  call: "M6.6 3.5h2.8l1.4 4.2-2 1.4a11 11 0 0 0 6.1 6.1l1.4-2 4.2 1.4v2.8a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z",
   globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
   alert: "M12 3 2 20h20zM12 9v5M12 17v.01",
   irregular: "M3 12l3-5 3 10 3-10 3 10 3-10 3 5",
@@ -70,6 +71,7 @@ const NORMAL_TRACKS: { key: string; label: string; kind: "evening" | "morning" |
   { key: "online_hours", label: "Time in use (h)", kind: "hours" },
   { key: "night_minutes", label: "Use at night 00–06 (min)", kind: "number" },
   { key: "chat_sessions", label: "Chat sessions", kind: "number" },
+  { key: "call_minutes", label: "Calls (min per day)", kind: "number" },
   { key: "sites", label: "Different sites", kind: "number" },
 ];
 

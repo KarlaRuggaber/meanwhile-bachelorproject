@@ -24,7 +24,7 @@ from typing import Any, Callable
 import numpy as np
 import pandas as pd
 
-from . import orgs, sites
+from . import calls, orgs, sites
 from .observed import drop_isolated_night
 from .partitions import partition_start
 
@@ -462,6 +462,7 @@ def compute_day(files: list[Path], day: date, history: pd.DataFrame, code: Metri
         bins = activity_bins(df_day, day, ip_to_device, options)
         bins["site_visits"] = site_visits(df_day, day, code.site_groups)
         bins["sites"] = _sites(df_day, day, ip_to_device, bins, options)
+        bins["calls"] = calls.day_calls(df_day, day, ip_to_device)
         first = df_day["Timestamp"].iloc[0].isoformat()
         last = df_day["Timestamp"].iloc[-1].isoformat()
     timing = None
@@ -521,7 +522,8 @@ def activity_for_day(files: list[Path], day: date, code: MetricCode,
     out = {
         "local_ips": local_ip_counts(df_day),
         "activity": {**bins, "site_visits": site_visits(df_day, day, code.site_groups),
-                     "sites": _sites(df_day, day, ip_to_device, bins, options)},
+                     "sites": _sites(df_day, day, ip_to_device, bins, options),
+                     "calls": calls.day_calls(df_day, day, ip_to_device)},
         "packets_raw": n_raw,
         "packets_kept": int(len(df_day)),
         "first_packet": df_day["Timestamp"].iloc[0].isoformat() if len(df_day) else None,
