@@ -32,6 +32,9 @@ const PURPOSES: { id: CarePurpose; title: string; question: string; effect: stri
 
 /** Safety signal that is never switched off (the only red risk). */
 const ALWAYS_ON = new Set(["sensitive_sites"]);
+/** Off until ticked (observed.RISKS_OFF_BY_DEFAULT): calls have no ground truth yet, so choosing a criterion
+ * does not switch them on either. */
+const OFF_BY_DEFAULT = new Set(["fewer_calls"]);
 
 /** Icon per risk, the same names the flags use (Icon contract, Feedback-v3-Plan §2). */
 type IconName = "moon" | "sunrise" | "clock" | "night-use" | "chat" | "call" | "globe" | "alert" | "irregular" | "change";
@@ -100,7 +103,7 @@ export function CarePlan({ tl, cfg, assistant, onSaved, onAsk }: Props) {
   const riskCrit = cfg.risk_criteria ?? {};
   const risks = cfg.risks ?? [];
   const effective = (id: string) => {
-    const e = clinical.focus[id] ?? { enabled: true, sensitivity: "standard" as Sensitivity };
+    const e = clinical.focus[id] ?? { enabled: !OFF_BY_DEFAULT.has(id), sensitivity: "standard" as Sensitivity };
     return ALWAYS_ON.has(id) ? { ...e, enabled: true } : e;
   };
   const purpose: CarePurpose = clinical.purpose ?? "assessment";
@@ -153,7 +156,9 @@ export function CarePlan({ tl, cfg, assistant, onSaved, onAsk }: Props) {
     const on = clinical.criteria.includes(c);
     const criteria = on ? clinical.criteria.filter((x) => x !== c) : [...clinical.criteria, c];
     const focus = { ...clinical.focus };
-    if (!on) for (const [rid, cs] of Object.entries(riskCrit)) if (cs.includes(c)) focus[rid] = { ...effective(rid), enabled: true };
+    if (!on) for (const [rid, cs] of Object.entries(riskCrit)) {
+      if (cs.includes(c) && !OFF_BY_DEFAULT.has(rid)) focus[rid] = { ...effective(rid), enabled: true };
+    }
     setClinical({ ...clinical, criteria, focus });
   };
   const setRisk = (id: string, patch: Partial<{ enabled: boolean; sensitivity: Sensitivity }>) =>

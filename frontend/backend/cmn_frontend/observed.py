@@ -140,6 +140,9 @@ RISKS: list[Risk] = [
          "went quiet at more irregular times than usual",
          "More regular nights", "went quiet at more regular times than usual"),
 ]
+# Off until a care plan switches them on: calls are zero on most days and have no ground truth yet (the app test,
+# process/inuse/apptest.template.csv), so a few calls in the baseline and a quiet week must not flag on their own.
+RISKS_OFF_BY_DEFAULT = frozenset({"fewer_calls"})
 CHANGE_ICON = "change"
 # Better days (expert call 03.12.: "Saturday evening you were in a better mood, what was going on?"): single days on
 # which a measure was clearly better than the person's usual range, so a "nothing ever changes" can be looked at
@@ -480,11 +483,12 @@ SENSITIVITY = {"strict": (1.0, 2), "standard": (DEVIATION_Z, FLAG_DAYS), "relaxe
 
 
 def risk_setting(focus: dict[str, Any] | None, risk_id: str) -> tuple[bool, float, int, str]:
-    """(enabled, deviation in SD, days needed among the last 7, sensitivity) for a risk."""
+    """(enabled, deviation in SD, days needed among the last 7, sensitivity) for a risk; on unless the care
+    plan switches it off, or off unless it switches it on (RISKS_OFF_BY_DEFAULT)."""
     f = (focus or {}).get(risk_id) or {}
     sens = f.get("sensitivity", "standard")
     z, need = SENSITIVITY.get(sens, SENSITIVITY["standard"])
-    return bool(f.get("enabled", True)), z, need, sens
+    return bool(f.get("enabled", risk_id not in RISKS_OFF_BY_DEFAULT)), z, need, sens
 
 
 REFERENCE_PHRASE = "than is typical for the reference group"
@@ -641,7 +645,8 @@ def build(days: list[dict[str, Any]], activity: list[dict[str, Any] | None],
         if by_orgs and not active_hostless and unknown is not None and unknown > UNKNOWN_SHARE_NOTE and obs["has_data"]:
             # calls, games and apps with their own DNS reach bare addresses: they cannot be counted
             obs["in_use_note"] = (f"{round(unknown * 100)} % of the traffic had no hostname, so use "
-                                  "such as games may be missing from the time in use (calls are counted).")
+                                  "such as games may be missing from the time in use (calls to a known relay or "
+                                  "STUN port are counted).")
         sens = sensitive_metrics(m, metric_baseline)
         visits = {g: {k: x for k, x in v.items() if k != "spans"}          # spans: for sites.help_visits only
                   for g, v in ((activity[i] or {}).get("site_visits") or {}).items()}

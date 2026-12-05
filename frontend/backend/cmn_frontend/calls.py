@@ -1,12 +1,16 @@
 """Voice and video calls of a day, from the shape of the traffic (no content, no hostname needed).
 
 Chat apps send messages as short bursts to their chat servers; a call is a different shape: one UDP
-flow between a device and a relay (or the other phone) that carries packets in both directions every
-second, at a steady, roughly balanced rate, for minutes. Checked on Karla's and Thierry's traffic of
-28.11.–05.12.2026: WhatsApp/Meta calls (port 3478 to Meta's relays, 10–30 kbit/s each way, 20–35
-packets per second), Teams calls (ports 3478–3481 to Microsoft, up to several Mbit/s with video) and
-direct calls to a phone in a mobile network. Video streams (QUIC on port 443, almost only downstream)
-and uploads (almost only upstream) do not have that shape.
+flow between a device and a relay that carries packets in both directions every second, at a steady,
+roughly balanced rate, for minutes. Checked on Karla's and Thierry's traffic of 28.11.–05.12.2026:
+WhatsApp/Meta calls (port 3478 to Meta's relays, 10–30 kbit/s each way, 20–35 packets per second) and
+Teams calls (ports 3478–3481 to Microsoft, up to several Mbit/s with video). Video streams (QUIC on port
+443, almost only downstream) and uploads (almost only upstream) do not have that shape.
+
+Games and VPN tunnels can have it (a game at 30 packets per second each way, Cloudflare WARP on UDP
+2408), so the shape alone is not enough: the flow must also go to a STUN/TURN port (3478–3481, what call
+apps use to reach their relays) or to a known call relay (Meta, Microsoft, Apple). Calls that go straight
+to the other phone on another port (seen twice for Karla, 1–2 minutes each) are missed for that reason.
 
 What it cannot say: which app (WhatsApp, Instagram and Messenger share Meta's relays), who was called,
 or anything said. A phone call over the mobile network never reaches the gateway; one over WiFi
@@ -15,10 +19,14 @@ calling goes through an encrypted tunnel to the operator and is not recognised e
 Rules (one flow = device address, remote address, both ports; a pause over FLOW_GAP_S starts a new one):
 - UDP, not DNS, the remote address public (is_global), the remote port not 443 (QUIC) nor a service
   port (SERVICE_PORTS: time, discovery, VPN tunnels);
+- to a STUN/TURN port (CALL_PORTS) or a known relay (service_of is not "other");
 - at least MIN_SECONDS long, packets in at least MIN_BUSY of its seconds, at least MIN_PPS packets per
   second, at least MIN_KBPS in each direction, the smaller direction at least MIN_BALANCE of the larger;
 - a device's flows that overlap or follow within MERGE_GAP_S are one call (a call uses an audio and a
   video flow, or moves to another relay), a video call when it reaches VIDEO_KBPS.
+
+It runs on the day's packets before any background or criteria filter (daily.call_rows), so a relay whose
+address also has an operating system's name in the day's DNS is never removed first.
 """
 
 from __future__ import annotations
@@ -38,9 +46,12 @@ MIN_KBPS = 8.0
 MIN_BALANCE = 0.2
 MERGE_GAP_S = 60
 VIDEO_KBPS = 500.0
-# DNS, NTP, DHCP, mDNS, SSDP, NetBIOS, IPsec/IKE, WireGuard, Tailscale, OpenVPN
-SERVICE_PORTS = frozenset({53, 123, 67, 68, 546, 547, 5353, 1900, 137, 138, 500, 4500, 51820, 41641, 1194})
+# DNS, NTP, DHCP, mDNS, SSDP, NetBIOS, IPsec/IKE, WireGuard, Tailscale, OpenVPN, L2TP, Cloudflare WARP,
+# FortiClient (the CALL_PORTS rule already keeps them out; listed so a VPN on a relay's address is not a call)
+SERVICE_PORTS = frozenset({53, 123, 67, 68, 546, 547, 5353, 1900, 137, 138, 500, 4500, 51820, 41641, 1194, 1701,
+                           2408, 10443})
 QUIC_PORT = 443
+CALL_PORTS = frozenset(range(3478, 3482))    # STUN/TURN
 
 # the relays' owners, for the record only (never shown by name): Meta (WhatsApp, Instagram, Messenger),
 # Microsoft (Teams, Skype), Apple (FaceTime); everything else is "other"
@@ -93,9 +104,9 @@ def service_of(remote: str, meta_blocks: set[str] = frozenset()) -> str:
     return "other"
 
 
-def call_flows(df: pd.DataFrame, day: date) -> pd.DataFrame:
-    """The flows of a day that have a call's shape: one row each with the device address, the remote
-    address and port, start and end (seconds from midnight), kbit/s each way."""
+def call_flows(df: pd.DataFrame, day: date, meta_blocks: set[str] | None = None) -> pd.DataFrame:
+    """The flows of a day that are calls: one row each with the device address, the remote address and
+    port, start and end (seconds from midnight), kbit/s each way."""
     cols = ["Timestamp", "Protocol", "Source IP", "Destination IP", "Source Port", "Destination Port", "Length"]
     empty = pd.DataFrame(columns=["dev", "remote", "rport", "start", "end", "up_kbps", "down_kbps"])
     if df is None or df.empty or not set(cols).issubset(df.columns):
@@ -126,6 +137,11 @@ def call_flows(df: pd.DataFrame, day: date) -> pd.DataFrame:
     r = r.loc[~r["rport"].isin(SERVICE_PORTS | {QUIC_PORT}) & ~r["lport"].isin(SERVICE_PORTS)]
     if r.empty:
         return empty
+    blocks = _meta_blocks(df) if meta_blocks is None else meta_blocks
+    relay = {a: service_of(a, blocks) != "other" for a in pd.unique(r["remote"])}
+    r = r.loc[r["rport"].isin(CALL_PORTS) | r["remote"].map(relay)]
+    if r.empty:
+        return empty
     key = ["dev", "remote", "rport", "lport"]
     s = r.groupby(key + ["sec"], as_index=False)[["upb", "downb", "n"]].sum().sort_values(key + ["sec"])
     gap = s.groupby(key)["sec"].diff()
@@ -145,13 +161,14 @@ def call_flows(df: pd.DataFrame, day: date) -> pd.DataFrame:
 
 def day_calls(df: pd.DataFrame, day: date, ip_to_device: dict[str, str] | None = None) -> list[dict[str, Any]]:
     """The calls of a day, in order: start and end (minutes from midnight), minutes, device (its name, else
-    "device"), service ("meta", "microsoft", "apple" or "other") and whether it was a video call."""
-    flows = call_flows(df, day)
+    its address, as orgs.device_names), service ("meta", "microsoft", "apple" or "other") and whether it
+    was a video call."""
+    names = ip_to_device or {}
+    blocks = _meta_blocks(df) if df is not None and not df.empty else set()
+    flows = call_flows(df, day, blocks)
     if flows.empty:
         return []
-    names = ip_to_device or {}
-    blocks = _meta_blocks(df)
-    flows = flows.assign(device=flows["dev"].map(lambda a: names.get(a, "device")),
+    flows = flows.assign(device=flows["dev"].map(lambda a: names.get(a) or a),
                          kbps=flows["up_kbps"] + flows["down_kbps"]).sort_values(["device", "start"])
     calls: list[dict[str, Any]] = []
     for device, g in flows.groupby("device", sort=False):

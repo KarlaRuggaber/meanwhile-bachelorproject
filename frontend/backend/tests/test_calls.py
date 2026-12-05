@@ -44,6 +44,21 @@ def test_a_whatsapp_call_is_one_call_with_its_minutes_and_meta_as_service():
                     "service": "meta", "video": False}]
 
 
+def test_games_and_vpns_with_a_calls_shape_are_no_calls():
+    game = flow("01:00:00", 2400, "203.0.113.40", 7000, up=(30, 120), down=(30, 160))          # 40 min of gaming
+    warp = flow("02:00:00", 900, "162.159.192.1", 2408, up=(40, 300), down=(40, 400))          # Cloudflare WARP
+    forti = flow("03:00:00", 900, "198.51.100.7", 10443, up=(40, 300), down=(40, 400))
+    l2tp = flow("04:00:00", 900, "157.240.17.62", 1701, up=(40, 300), down=(40, 400))          # a tunnel to a relay address
+    assert calls.day_calls(frame(game, warp, forti, l2tp), DAY) == []
+
+
+def test_two_unregistered_devices_keep_their_own_calls():
+    a = flow("10:00:00", 600, "157.240.17.62", 3478, dev="10.42.0.50")
+    b = flow("10:05:00", 900, "157.240.17.63", 3478, dev="10.42.0.51")
+    got = calls.day_calls(frame(a, b), DAY)
+    assert [(c["device"], c["minutes"]) for c in got] == [("10.42.0.50", 10.0), ("10.42.0.51", 15.0)]
+
+
 def test_streams_uploads_chat_bursts_and_short_flows_are_no_calls():
     stream = flow("21:00:00", 300, "74.125.162.195", 443, up=(5, 80), down=(200, 1300))        # QUIC video
     upload = flow("22:00:00", 300, "142.251.173.207", 5000, up=(300, 1300), down=(4, 80))       # backup, not 443
@@ -62,7 +77,7 @@ def test_audio_and_video_flows_and_a_relay_change_are_one_call():
     got = calls.day_calls(frame(audio, video, moved), DAY)
     assert len(got) == 1
     assert got[0]["service"] == "microsoft" and got[0]["video"] and got[0]["start"] == 13 * 60 + 30
-    assert got[0]["end"] == 13 * 60 + 42 and got[0]["device"] == "device"
+    assert got[0]["end"] == 13 * 60 + 42 and got[0]["device"] == PHONE
 
 
 def test_meta_relays_in_a_providers_network_are_known_from_the_days_dns_answers():
@@ -70,6 +85,8 @@ def test_meta_relays_in_a_providers_network_are_known_from_the_days_dns_answers(
                dns=[("instagram.fach3-1.fna.fbcdn.net", "193.135.148.99")])
     assert calls.day_calls(df, DAY)[0]["service"] == "meta"
     assert calls.day_calls(frame(flow("14:26:00", 120, "193.135.148.225", 3478)), DAY)[0]["service"] == "other"
+    # without the DNS answer and not on a STUN port it is no known relay, so no call
+    assert calls.day_calls(frame(flow("14:26:00", 120, "193.135.148.225", 40000)), DAY) == []
 
 
 def _days(call_minutes_per_day):
@@ -106,12 +123,23 @@ def test_calls_are_never_compared_with_a_reference_group():
     assert "call_minutes" not in vals and vals["chat_sessions"] == [3.0] * 3
 
 
-def test_more_time_on_calls_is_a_change_and_less_a_risk():
+def test_less_time_on_calls_is_a_risk_only_once_the_care_plan_switches_it_on():
     days, acts = _days([30, 0, 25, 35, 0, 30, 20, 40, 30, 25] + [0] * 7)
     out = ob.build(days, acts, {})
     track = next(t for t in out["tracks"] if t["key"] == "call_minutes")
     assert track["risk"] == [-1] and track["label"] == "Calls"
+    assert "fewer_calls" not in {f["id"] for f in out["flags"]} and not out["focus"]["fewer_calls"]["enabled"]
+    days, acts = _days([30, 0, 25, 35, 0, 30, 20, 40, 30, 25] + [0] * 7)
+    out = ob.build(days, acts, {}, focus={"fewer_calls": {"enabled": True}})
     assert "fewer_calls" in {f["id"] for f in out["flags"]}
+
+
+def test_the_care_plan_keeps_a_risk_that_is_off_by_default_off_unless_it_says_on():
+    from cmn_frontend import care
+    assert set(care.OFF_BY_DEFAULT) == ob.RISKS_OFF_BY_DEFAULT
+    ids = [r.id for r in ob.RISKS]
+    plan = care.clean_clinical({"focus": {"fewer_calls": {"sensitivity": "strict"}, "fewer_chats": {}}}, ids, [])
+    assert not plan["focus"]["fewer_calls"]["enabled"] and plan["focus"]["fewer_chats"]["enabled"]
 
 
 def test_the_assistant_gets_minutes_on_calls_and_the_number_of_calls():
@@ -119,4 +147,27 @@ def test_the_assistant_gets_minutes_on_calls_and_the_number_of_calls():
     obs = ob.build(days, acts, {})
     ctx = assistant.observed_context(days, obs, person_view=True)
     assert ctx["days"]["2026-11-10"]["minutes_on_calls"] == 20.0 and ctx["days"]["2026-11-10"]["calls"] == 1
-    assert ctx["days"]["2026-11-01"]["minutes_on_calls"] == 0.0 and ctx["days"]["2026-11-01"]["calls"] is None
+    assert ctx["days"]["2026-11-01"]["minutes_on_calls"] == 0.0 and ctx["days"]["2026-11-01"]["calls"] == 0
+
+
+def test_the_criteria_timing_sees_a_night_call_as_use_like_the_portal():
+    from cmn_frontend import daily
+    n = 24 * 60 // daily._ACTIVITY_BIN_MIN
+    bins = {"orgs_devices": {"karla_laptop": [0] * n, "karla_phone": [9 if 96 <= b < 264 else 0 for b in range(n)]},
+            "calls": [{"start": 60, "end": 99, "minutes": 40.0, "device": "karla_phone", "service": "meta",
+                       "video": False},
+                      {"start": 120, "end": 124, "minutes": 5.0, "device": "karla_laptop", "service": "microsoft",
+                       "video": False}]}
+    opts = daily.InUseOptions(cutoff=8, timing_from_use=True, night_isolated=("karla_laptop",))
+    active = daily.active_slots(bins, opts)
+    assert active["karla_phone"][12:20].all() and not active["karla_phone"][20:96].any()   # 01:00-01:40, then quiet
+    assert active["karla_laptop"][24]       # a lone night slot of the laptop rule, but a call: still use
+
+
+def test_calls_are_found_before_the_background_and_criteria_filters():
+    from cmn_frontend import daily
+    raw = frame(flow("22:00:00", 300, "17.250.80.5", 3478, dev=PHONE),
+                dns=[("relay.icloud.com", "17.250.80.5")])        # an Apple name the criteria filter removes
+    got = daily.day_calls(raw, DAY, {PHONE: "karla_phone"}, [PHONE])
+    assert [(c["device"], c["service"], c["minutes"]) for c in got] == [("karla_phone", "apple", 5.0)]
+    assert daily.day_calls(raw, DAY, {PHONE: "karla_phone"}, ["10.42.0.99"]) == []      # another person's device

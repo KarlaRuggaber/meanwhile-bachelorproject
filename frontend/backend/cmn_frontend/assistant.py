@@ -599,7 +599,8 @@ def observed_context(days: list[dict[str, Any]], obs: dict[str, Any], person_vie
                 "went_quiet": _clock(o.get("quiet_start")), "back_online": _clock(o.get("quiet_end")),
                 "quiet_hours": _r(o.get("quiet_hours"), 2), "hours_in_use": _r(o.get("online_hours"), 2),
                 "minutes_in_use_at_night": o.get("night_minutes"), "chat_sessions": o.get("chat_sessions"),
-                "minutes_on_calls": o.get("call_minutes"), "calls": len(o.get("calls") or []) or None,
+                "minutes_on_calls": o.get("call_minutes"),
+                "calls": len(o.get("calls") or []) if o.get("call_minutes") is not None else None,
                 "different_sites": o.get("sites"),
                 **({"went_quiet_sd_last_7_nights_min": _r(o["quiet_start_sd7"], 0)}
                    if o.get("quiet_start_sd7") is not None else {}),
