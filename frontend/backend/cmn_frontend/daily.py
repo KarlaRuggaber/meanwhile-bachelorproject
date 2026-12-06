@@ -24,7 +24,7 @@ from typing import Any, Callable
 import numpy as np
 import pandas as pd
 
-from . import orgs, sites
+from . import calls, orgs, sites
 from .observed import drop_isolated_night
 from .partitions import partition_start
 
@@ -210,7 +210,8 @@ def active_slots(bins: dict[str, Any], options: InUseOptions) -> dict[str, np.nd
     """Per device (by name) the slots it was in use in, by the person's organisation rule (the device's
     own cutoff, else the person's; hostless packets too when set). For the devices of the laptop night
     rule (options.night_isolated) a lone slot between 00:00 and 06:00 does not count, after the
-    hostless packets, as in the portal (observed._orgs_active)."""
+    hostless packets. The slots of the device's calls (bins["calls"]) always count, after that rule,
+    as in the portal (observed._orgs_active and observed.build)."""
     n_bins = 24 * 60 // _ACTIVITY_BIN_MIN
     cutoffs = dict(options.device_cutoffs)
     hostless = bins.get("orgs_hostless_devices") or {}
@@ -222,6 +223,12 @@ def active_slots(bins: dict[str, Any], options: InUseOptions) -> dict[str, np.nd
         if dev in options.night_isolated:
             a = np.asarray(drop_isolated_night(a.tolist(), _ACTIVITY_BIN_MIN), dtype=bool)
         active[dev] = a
+    by_dev: dict[str, list[dict[str, Any]]] = {}
+    for c in bins.get("calls") or []:
+        by_dev.setdefault(c["device"], []).append(c)
+    for dev, cs in by_dev.items():
+        on = np.asarray(calls.call_bins(cs, _ACTIVITY_BIN_MIN, n_bins), dtype=bool)
+        active[dev] = active.get(dev, np.zeros(n_bins, dtype=bool)) | on
     return active
 
 
@@ -246,6 +253,53 @@ def _sites(df_day: pd.DataFrame, day: date, ip_to_device: dict[str, str], bins: 
     """The sites of the day; for a person with the organisation rule and a cutoff also within use."""
     active = active_slots(bins, options) if options.cutoff > 0 and "orgs_devices" in bins else None
     return sites.day_sites(df_day, day, ip_to_device, active, options.exclude)
+
+
+CALL_COLUMNS = ["Timestamp", "Protocol", "Source IP", "Destination IP", "Source Port", "Destination Port", "Length",
+                "IsDNS", "DNS_ANS_IPS", "DNS_ANS_NAME"]
+
+
+def call_rows(df: pd.DataFrame, day: date, ips: list[str] | None = None) -> pd.DataFrame:
+    """The day's packets a call can be made of (calls.candidate_rows: no QUIC video, no service ports) of the
+    devices shown, before any background or criteria filter; the index is the raw frame's, as prepare_day keeps it."""
+    if df.empty or "Timestamp" not in df.columns or "Protocol" not in df.columns:
+        return pd.DataFrame(columns=CALL_COLUMNS)
+    out = calls.candidate_rows(df[[c for c in CALL_COLUMNS if c in df.columns]])
+    out = out.assign(Timestamp=pd.to_datetime(out["Timestamp"], errors="coerce"))
+    start = pd.Timestamp(day)
+    return filter_devices(out[(out["Timestamp"] >= start) & (out["Timestamp"] < start + pd.Timedelta(days=1))], ips)
+
+
+def day_calls(raw: pd.DataFrame, day: date, ip_to_device: dict[str, str], ips: list[str] | None = None
+              ) -> list[dict[str, Any]]:
+    """The calls of the day (calls.py) on the unfiltered packets of the devices shown."""
+    return calls.day_calls(call_rows(raw, day, ips), day, ip_to_device)
+
+
+def call_use_rows(rows: pd.DataFrame, day: date, day_calls: list[dict[str, Any]], ip_to_device: dict[str, str],
+                  have: pd.Index) -> pd.DataFrame:
+    """The packets of each device during its calls (from call_rows) that the day frame no longer has (`have`: its
+    index): a call to a relay whose address has an operating system's name in the day's DNS is removed by the
+    background and criteria filters, yet the timing features must see it as use, as the portal does."""
+    if rows.empty or not day_calls:
+        return rows.iloc[:0]
+    rows = rows.loc[~rows.index.isin(have)]
+    if "IsDNS" in rows.columns:
+        rows = rows.loc[~rows["IsDNS"].fillna(False).astype(bool)]
+    if rows.empty:
+        return rows
+    src = rows["Source IP"].astype(str)
+    dev_ip = src.where(src.map(lambda a: (ip := calls._ip(a)) is not None and ip.is_private),
+                       rows["Destination IP"].astype(str))
+    dev = dev_ip.map(lambda a: ip_to_device.get(a) or a)
+    minute = ((rows["Timestamp"] - pd.Timestamp(day)).dt.total_seconds() // 60).astype(int)
+    keep = pd.Series(False, index=rows.index)
+    for c in day_calls:
+        keep |= (dev == c["device"]) & (minute >= int(c["start"])) & (minute <= int(c["end"]))
+    out = rows.loc[keep].copy()
+    out["Date"] = out["Timestamp"].dt.date
+    out["Hour"] = out["Timestamp"].dt.hour
+    return out
 
 
 def prepare_day(df: pd.DataFrame, day: date, code: MetricCode,
@@ -425,30 +479,47 @@ def prev_evening_files(files: list[Path]) -> list[Path]:
 
 
 def _prev_evening(prev_files: list[Path] | None, day: date, code: MetricCode, ip_to_device: dict[str, str],
-                  ips: list[str] | None, options: InUseOptions) -> tuple[pd.DataFrame | None, pd.DataFrame | None]:
+                  ips: list[str] | None, options: InUseOptions, prev_calls: list[dict[str, Any]] | None = None
+                  ) -> tuple[pd.DataFrame | None, pd.DataFrame | None]:
     """The day before's rows from 22:00, prepared like the day: all of them and, with timing_from_use,
-    those in the slots in use (the night of the timing features sees the same use as the day)."""
+    those in the slots in use (the night of the timing features sees the same use as the day, its calls
+    included, as the portal's quiet window does). `prev_calls`: the calls of the day before's own record,
+    found with that whole day's DNS answers (a Meta relay in a provider's network may be known only from a
+    lookup before 22:00, which the evening's partitions do not have); without it they are found here."""
     if not prev_files:
         return None, None
     prev_day = day - timedelta(days=1)
-    df = filter_devices(prepare_day(read_partitions(prev_files), prev_day, code, options), ips)
+    raw = read_partitions(prev_files)
+    crows = call_rows(raw, prev_day, ips) if options.timing_from_use else pd.DataFrame(columns=CALL_COLUMNS)
+    df = filter_devices(prepare_day(raw, prev_day, code, options), ips)
+    del raw
     df = df.loc[df["Timestamp"].dt.hour >= NIGHT_FROM_HOUR] if not df.empty else df
-    if not options.timing_from_use or df.empty:
+    crows = crows.loc[crows["Timestamp"].dt.hour >= NIGHT_FROM_HOUR] if not crows.empty else crows
+    if not options.timing_from_use or (df.empty and crows.empty):
         return df, df
+    if prev_calls is None:
+        prev_calls = calls.day_calls(crows, prev_day, ip_to_device)
     bins = activity_bins(df, prev_day, ip_to_device, options)
+    bins["calls"] = prev_calls
     used = df.loc[in_use_rows(df, prev_day, bins, ip_to_device, options)] if "orgs_devices" in bins else df.iloc[:0]
+    extra = call_use_rows(crows, prev_day, prev_calls, ip_to_device, df.index)
+    if not extra.empty:
+        used = pd.concat([used, extra]).sort_values("Timestamp")
     return df, used
 
 
 def compute_day(files: list[Path], day: date, history: pd.DataFrame, code: MetricCode,
                 ip_to_device: dict[str, str], ips: list[str] | None = None,
                 options: InUseOptions = NO_OPTIONS, prev_files: list[Path] | None = None,
-                kinds: Any = None) -> dict[str, Any]:
+                kinds: Any = None, prev_calls: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """The day record. `prev_files`: the day before's partitions from 22:00 (prev_evening_files), for the
-    night window of sleep onset and wake; None when that day has no partitions. `kinds`: see prepare_day."""
-    prev_all, prev_used = _prev_evening(prev_files, day, code, ip_to_device, ips, options)
+    night window of sleep onset and wake; None when that day has no partitions. `kinds`: see prepare_day.
+    `prev_calls`: the calls in the day before's record (see _prev_evening)."""
+    prev_all, prev_used = _prev_evening(prev_files, day, code, ip_to_device, ips, options, prev_calls)
     raw = read_partitions(files)
     n_raw = int(len(raw))
+    crows = call_rows(raw, day, ips)
+    calls_today = calls.day_calls(crows, day, ip_to_device)
     df_day = prepare_day(raw, day, code, options, kinds)
     del raw
     local_ips = local_ip_counts(df_day)
@@ -456,10 +527,12 @@ def compute_day(files: list[Path], day: date, history: pd.DataFrame, code: Metri
     if df_day.empty:
         row: dict[str, Any] = {"Date": pd.Timestamp(day)}
         bins = activity_bins(df_day, day, ip_to_device, options)
+        bins["calls"] = calls_today
         first = last = None
     else:
         row = compute_metric_row(df_day, day, history, code, prev_all)
         bins = activity_bins(df_day, day, ip_to_device, options)
+        bins["calls"] = calls_today          # before the sites: a call's slots are use (active_slots)
         bins["site_visits"] = site_visits(df_day, day, code.site_groups)
         bins["sites"] = _sites(df_day, day, ip_to_device, bins, options)
         first = df_day["Timestamp"].iloc[0].isoformat()
@@ -469,12 +542,16 @@ def compute_day(files: list[Path], day: date, history: pd.DataFrame, code: Metri
         # the criteria's timing features again, on the packets of the slots in use only (the history
         # holds the earlier days' timing features from the same rule)
         keep = in_use_rows(df_day, day, bins, ip_to_device, options)
-        use_row = compute_metric_row(df_day.loc[keep], day, history, code, prev_used) if keep.any() else {}
+        used = df_day.loc[keep]
+        extra = call_use_rows(crows, day, calls_today, ip_to_device, df_day.index)
+        if not extra.empty:      # a call's packets that the filters removed: still use (call_use_rows)
+            used = pd.concat([used, extra]).sort_values("Timestamp")
+        use_row = compute_metric_row(used, day, history, code, prev_used) if not used.empty else {}
         for k in TIMING_FEATURES:
             if k in row or k in use_row:
                 row[k] = use_row.get(k, float("nan"))
         timing = {"cutoff": options.cutoff, "device_cutoffs": dict(options.device_cutoffs),
-                  "hostless": options.hostless, "packets": int(keep.sum())}
+                  "hostless": options.hostless, "packets": int(len(used))}
         if options.night_isolated:
             timing["night_isolated"] = list(options.night_isolated)
     n_kept = int(len(df_day))
@@ -515,9 +592,11 @@ def activity_for_day(files: list[Path], day: date, code: MetricCode,
     """Only the traffic summary of a day (for days whose metrics come from a daily table)."""
     raw = read_traffic(files)
     n_raw = int(len(raw))
+    calls_today = calls.day_calls(call_rows(raw, day), day, ip_to_device)
     df_day = prepare_day(raw, day, code, options)
     del raw
     bins = activity_bins(df_day, day, ip_to_device, options)
+    bins["calls"] = calls_today
     out = {
         "local_ips": local_ip_counts(df_day),
         "activity": {**bins, "site_visits": site_visits(df_day, day, code.site_groups),

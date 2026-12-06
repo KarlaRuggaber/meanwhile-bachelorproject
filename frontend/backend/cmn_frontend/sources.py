@@ -144,7 +144,8 @@ OBSERVED = {
     "went_quiet": ("quiet_start", "clock"), "back_online": ("quiet_end", "clock"),
     "quiet_hours": ("quiet_hours", "h"), "hours_in_use": ("online_hours", "h"),
     "minutes_in_use_at_night": ("night_minutes", "min"),
-    "chat_sessions": ("chat_sessions", "count"), "different_sites": ("sites", "count"),
+    "chat_sessions": ("chat_sessions", "count"), "minutes_on_calls": ("call_minutes", "min"),
+    "different_sites": ("sites", "count"),
 }
 
 

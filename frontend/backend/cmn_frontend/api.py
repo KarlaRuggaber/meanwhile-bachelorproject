@@ -407,7 +407,8 @@ def profile_attention(p: Profile, settings: Settings, cfg_fn: Any, seen: dict[st
 
 # Day record fields that name sites or services (orgs.top_per_slot, sites.day_sites): never in the day
 # view of any login; professionals get them through the assistant only.
-SITE_FIELDS = frozenset({"orgs_top", "sites"})
+# calls: the relay's owner and the device's network name; the portal shows calls from `observed` (minutes, times)
+SITE_FIELDS = frozenset({"orgs_top", "sites", "calls"})
 # When a device was away from home (on mobile data): the person and professionals only, never parents
 # (review of PR 53, 02.12.). The same for the suggestions drawn from it (routine_suggest: half days, leaving and
 # coming back); parents keep the bedtime and waking suggestions.

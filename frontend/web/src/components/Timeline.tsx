@@ -27,6 +27,7 @@ const WORDS: Record<string, [string, string]> = {
   online_hours: ["More time in use", "Less time in use"],
   night_minutes: ["More use at night", "Less use at night"],
   chat_sessions: ["More chat sessions", "Fewer chat sessions"],
+  call_minutes: ["More time on calls", "Less time on calls"],
   sites: ["More different sites", "Fewer different sites"],
   quiet_start_sd7: ["More irregular nights", "More regular nights"],
 };
@@ -171,6 +172,9 @@ function ClinicianTimeline({ tl, notes, onNotes, selectedDay, onSelectDay, onOpe
                       <span><Icon name="clock" label="Time in use" size={15} /> <b>{fmtHours(o.online_hours)}</b> in use</span>
                       <span><Icon name="night-use" label="Use at night" size={15} /> <b>{fmtNum(o.night_minutes, 0)} min</b> at night</span>
                       <span><Icon name="chat" label="Chat sessions" size={15} /> <b>{fmtNum(o.chat_sessions, 0)}</b> chat sessions</span>
+                      {o.call_minutes != null && o.call_minutes > 0 && (
+                        <span><Icon name="call" label="Calls" size={15} /> <b>{fmtNum(o.call_minutes, 0)} min</b> on {o.calls?.length === 1 ? "1 call" : `${o.calls?.length ?? 0} calls`}</span>
+                      )}
                       <span><Icon name="globe" label="Different sites" size={15} /> <b>{fmtNum(o.sites, 0)}</b> sites</span>
                     </div>
                     <HourStrip hourly={o.active_hourly} />

@@ -43,6 +43,7 @@ MAX_TEXT = 4000
 PURPOSES = ("assessment", "treatment")
 DEFAULT_PURPOSE = "assessment"         # no care plan yet: the person has not been assessed
 ALWAYS_ON = ("sensitive_sites",)       # crisis or self-harm sites: a safety signal, never switched off
+OFF_BY_DEFAULT = ("fewer_calls",)      # as observed.RISKS_OFF_BY_DEFAULT: on only when the plan switches it on
 _TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 _lock = threading.Lock()
 
@@ -143,7 +144,9 @@ def clean_clinical(c: dict[str, Any], risk_ids: list[str], track_keys: list[str]
         sens = (v or {}).get("sensitivity", "standard")
         if sens not in SENSITIVITY:
             raise ValueError(f"sensitivity must be one of {', '.join(SENSITIVITY)}")
-        focus[rid] = {"enabled": rid in ALWAYS_ON or bool((v or {}).get("enabled", True)), "sensitivity": sens}
+        # a risk that is off by default (observed.RISKS_OFF_BY_DEFAULT) stays off unless the plan says "enabled"
+        focus[rid] = {"enabled": rid in ALWAYS_ON or bool((v or {}).get("enabled", rid not in OFF_BY_DEFAULT)),
+                      "sensitivity": sens}
     normals = {}
     for k, v in (c.get("normals") or {}).items():
         if k not in track_keys:

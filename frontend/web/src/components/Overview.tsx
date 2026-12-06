@@ -33,7 +33,7 @@ type OnFocus = (track: string, day: string) => void;
 const RANGES: [RangeKey, string][] = [["7", "Last 7 days"], ["14", "Last 14 days"], ["30", "Last 30 days"], ["all", "All"]];
 
 /** Track rows of "Day by day" (the quiet window has its own chart). */
-const ROW_KEYS = ["online_hours", "night_minutes", "quiet_start_sd7", "chat_sessions", "sites", "sensitive_days"];
+const ROW_KEYS = ["online_hours", "night_minutes", "quiet_start_sd7", "chat_sessions", "call_minutes", "sites", "sensitive_days"];
 
 /** Theme colours the stylesheet reads (one source of truth: theme.ts). */
 const CSS_VARS = {
@@ -323,7 +323,10 @@ function Charts({ tl, person, selectedDay, onSelectDay, focus }: {
   const flags = person ? [] : obs.flags;
   const flagsByTrack = new Map<string, RiskFlag[]>();
   for (const f of flags) flagsByTrack.set(f.track, [...(flagsByTrack.get(f.track) ?? []), f]);
-  const rows = obs.tracks.filter((t) => ROW_KEYS.includes(t.key)).sort((a, b) => ROW_KEYS.indexOf(a.key) - ROW_KEYS.indexOf(b.key));
+  // calls are only seen for real people's phones and laptops: no row while nobody of them ever called
+  const anyCall = tl.days.some((d) => (d.observed?.call_minutes ?? 0) > 0);
+  const rows = obs.tracks.filter((t) => ROW_KEYS.includes(t.key) && (t.key !== "call_minutes" || anyCall))
+    .sort((a, b) => ROW_KEYS.indexOf(a.key) - ROW_KEYS.indexOf(b.key));
   const allOpen = rows.length > 0 && rows.every((t) => openRows.has(t.key));
   const setRowOpen = (key: string, open: boolean) => setOpenRows((s) => {
     const next = new Set(s);

@@ -41,7 +41,7 @@ export function inRange(days: Day[], range: RangeKey, from: string, to: string):
 export function fmtTrack(key: string, v: number | null | undefined): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return "–";
   if (key === "online_hours" || key === "quiet_hours") return fmtHours(v);
-  if (key === "night_minutes" || key === "quiet_start_sd7") return `${fmtNum(v, 0)} min`;
+  if (key === "night_minutes" || key === "quiet_start_sd7" || key === "call_minutes") return `${fmtNum(v, 0)} min`;
   if (key.startsWith("quiet")) return fmtClock(v);
   return fmtNum(v, 0);
 }
@@ -53,6 +53,7 @@ export function trackAxis(t: Pick<ObservedTrack, "key" | "label" | "unit">): [st
     case "quiet_hours": return ["hours", "per night"];
     case "night_minutes": return ["minutes", "00–06"];
     case "chat_sessions": return ["count", "per day"];
+    case "call_minutes": return ["minutes", "per day"];
     case "sites": return ["count", "per day"];
     case "quiet_start_sd7": return ["minutes", "SD, 7 nights"];
     case "sensitive_days": return ["visits", "yes / no"];
@@ -101,6 +102,7 @@ const PCT_WORDS: Record<string, [string, string, string]> = {
   online_hours: ["more", "less", "days"],
   night_minutes: ["more", "less", "nights"],
   chat_sessions: ["more", "fewer", "days"],
+  call_minutes: ["more", "less", "days"],
   sites: ["more", "fewer", "days"],
   quiet_start_sd7: ["more irregular", "more regular", "weeks"],
 };
@@ -122,9 +124,9 @@ export function typicalWording(s: string): string {
 /** Fixed icon per flag (rule 6): crisis/self-harm sites are the only alert. */
 const TRACK_ICON: Record<string, IconName> = {
   quiet_start: "moon", quiet_end: "sunrise", quiet_hours: "moon", online_hours: "clock", night_minutes: "night-use",
-  chat_sessions: "chat", sites: "globe", sensitive_days: "alert", quiet_start_sd7: "irregular",
+  chat_sessions: "chat", call_minutes: "call", sites: "globe", sensitive_days: "alert", quiet_start_sd7: "irregular",
 };
-const ICONS = new Set<string>(["moon", "sunrise", "clock", "night-use", "chat", "globe", "alert", "irregular", "change",
+const ICONS = new Set<string>(["moon", "sunrise", "clock", "night-use", "chat", "call", "globe", "alert", "irregular", "change",
   "note", "explain", "away", "phone", "laptop", "person", "data", "lock"]);
 
 export function flagKind(f: RiskFlag): "alert" | "risk" | "change" {

@@ -117,8 +117,11 @@ def export_dataset(dataset: str, settings: Settings, code: daily.MetricCode | No
             stats["imported"] += 1
         else:
             dirty = dirty or not kinds_only  # later computed days see a changed history
+            # the day before's calls from its own record (found with that whole day's DNS), for the evening
+            prev = history[-1] if history and history[-1].get("date") == (day - timedelta(days=1)).isoformat() else None
+            prev_calls = ((prev or {}).get("activity") or {}).get("calls")
             rec = daily.compute_day(files, day, history_frame(history), code, devices, ips, options, prev_files,
-                                    kinds)
+                                    kinds, prev_calls)
             stats["computed"] += 1
         last_start = max((partition_start(p) for p in files), default=None)
         rec.update({

@@ -113,3 +113,18 @@ def test_professional_is_a_multi_user_switch(tmp_path):
     old.mkdir()
     (old / "users.json").write_text('{"users": [{"username": "x", "role": "multi", "profiles": ["*"], "password_hash": ""}]}')
     assert auth.UserStore(old).get("x").professional is False                # files from before the switch
+
+
+def test_the_day_view_never_gives_a_calls_service_or_device_name(portal):
+    """activity.calls holds the relay's owner and the network name of the device: the portal shows calls from
+    `observed` (minutes and times), so the day view hands the raw list to nobody (review of PR 80)."""
+    store = DayStore(portal.cache_dir)
+    rec = store.load(DS, date(2026, 11, 8))
+    rec["activity"]["calls"] = [{"start": 1210, "end": 1222, "minutes": 12.5, "device": "karla_phone",
+                                 "service": "meta", "video": False}]
+    store.save(DS, date(2026, 11, 8), rec)
+    for user in ("doc", "parent", "anna"):
+        c = TestClient(create_app(portal))
+        c.post("/api/login", json={"username": user, "password": f"pw-{user}"})
+        r = c.get("/api/profiles/tester/days/2026-11-08")
+        assert r.status_code == 200 and '"calls"' not in r.text and "meta" not in r.text and "karla_phone" not in r.text

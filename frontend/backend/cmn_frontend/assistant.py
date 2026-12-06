@@ -303,6 +303,10 @@ day, how a period compares with the usual weeks, and how the scoring works. Rule
   about "the last day" or "yesterday", use "last_day_with_data" (today's date is "today") and say
   which day it is. A value that
   is missing from a day was not measured: say so in words, never write "null" or "none".
+- "minutes_on_calls" and "calls" of a day are voice and video calls through apps (for example WhatsApp or
+  Teams) recognised from the shape of the traffic: minutes and number of calls, 0 when there was none.
+  Calls over the mobile phone network never reach the router. Missing means not measured on that day,
+  never "no calls".
 - Do not compute your own averages, standard deviations, sums, trends or forecasts over days, also not
   when asked: say that you cannot work out new figures, then give the days' values (at most 7). Means
   and SDs that are in the data (the usual weeks, the baseline of a metric) may be quoted as they are.
@@ -350,7 +354,8 @@ day, how a period compares with the usual weeks, and how the scoring works. Rule
   never mentioned in the text above it:
   "days": dates such as "2025-11-04" (the "date" of "days"), at most 3;
   "metrics": a key of a day in "observed_behaviour" > "days" (for example "quiet_hours", "hours_in_use",
-  "went_quiet", "back_online", "minutes_in_use_at_night", "chat_sessions", "different_sites") or the name
+  "went_quiet", "back_online", "minutes_in_use_at_night", "chat_sessions", "minutes_on_calls",
+  "different_sites") or the name
   of a scored metric exactly as written in "parts" or "baseline_mean_sd_of_metrics", at most 4;
   "criteria": entries of the "criteria" list, or of the "areas" list where <results> has one, written
   exactly as there, at most 3;
@@ -443,11 +448,13 @@ def typical_wording(text: str) -> str:
 WEEK_TRACKS = [("went_quiet", "quiet_start", "clock"), ("back_online", "quiet_end", "clock"),
                ("quiet_hours", "quiet_hours", "h"), ("hours_in_use", "online_hours", "h"),
                ("minutes_in_use_at_night", "night_minutes", "min")]
-WEEK_TRACKS_CLINICIAN = [("chat_sessions", "chat_sessions", "count"), ("different_sites", "sites", "count")]
+WEEK_TRACKS_CLINICIAN = [("chat_sessions", "chat_sessions", "count"), ("minutes_on_calls", "call_minutes", "min"),
+                         ("different_sites", "sites", "count")]
 # Words for the deviation from the usual weeks (z in SD), per track direction.
 DIRECTION_WORDS = {"quiet_start": ("later", "earlier"), "quiet_end": ("later", "earlier"),
                    "quiet_hours": ("longer", "shorter"), "online_hours": ("more", "less"),
-                   "night_minutes": ("more", "less"), "chat_sessions": ("more", "fewer"), "sites": ("more", "fewer")}
+                   "night_minutes": ("more", "less"), "chat_sessions": ("more", "fewer"), "call_minutes": ("more", "less"),
+                   "sites": ("more", "fewer")}
 
 
 def compare_word(track: str, z: Any) -> str | None:
@@ -596,6 +603,8 @@ def observed_context(days: list[dict[str, Any]], obs: dict[str, Any], person_vie
                 "went_quiet": _clock(o.get("quiet_start")), "back_online": _clock(o.get("quiet_end")),
                 "quiet_hours": _r(o.get("quiet_hours"), 2), "hours_in_use": _r(o.get("online_hours"), 2),
                 "minutes_in_use_at_night": o.get("night_minutes"), "chat_sessions": o.get("chat_sessions"),
+                "minutes_on_calls": o.get("call_minutes"),
+                "calls": len(o.get("calls") or []) if o.get("call_minutes") is not None else None,
                 "different_sites": o.get("sites"),
                 **({"went_quiet_sd_last_7_nights_min": _r(o["quiet_start_sd7"], 0)}
                    if o.get("quiet_start_sd7") is not None else {}),
