@@ -204,6 +204,8 @@ export function CarePlan({ tl, cfg, assistant, onSaved, onAsk }: Props) {
             onChange={(ev) => setRisk(r.id, { enabled: ev.target.checked })} />{" "}
           {icon && <RiskIcon name={icon} label={r.title} />} {r.title}
           {locked && <span className="muted small" style={{ color: "var(--text2)" }}>, always on</span>}
+          {OFF_BY_DEFAULT.has(r.id) && <span className="small">, off unless ticked; covers the risk only, the change in
+            the other direction is always shown to discuss</span>}
         </label></td>
         <td className="muted small">{(riskCrit[r.id] ?? []).join(", ")}</td>
         <td>

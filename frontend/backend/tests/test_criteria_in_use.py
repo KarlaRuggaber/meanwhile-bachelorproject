@@ -150,3 +150,22 @@ def test_a_call_the_evening_before_is_use_for_the_night_window(tmp_path):
     rec = daily.compute_day(files, DAY, history_frame([]), code, {PHONE: "phone"}, [PHONE], opts,
                             prev_files=daily.prev_evening_files(prev))
     assert 109 <= rec["metrics"]["C4_F1_OnsetDelayFrom2200Min"] <= 110      # quiet from 23:49/23:50, not from 22:29
+
+
+def test_a_facetime_call_the_filters_remove_still_ends_the_evening(tmp_path):
+    """A call to an Apple relay whose address has an apple.com name in the day's DNS (FaceTime): the criteria filter
+    removes its packets, yet the criteria's onset is after the call, as the portal's went-quiet time (review of PR 80);
+    the code before gives 29.6 (asleep at 22:29)."""
+    code = daily.load_metric_code(load_settings().app_dir)
+    prev_day = DAY - timedelta(days=1)
+    relay = "17.250.80.5"
+    call = _call_file(tmp_path, prev_day, "2300", 50, relay=relay)
+    rows = pd.read_parquet(call)
+    t0 = datetime.combine(prev_day, datetime.min.time()) + timedelta(hours=22, minutes=59)
+    pd.concat([pd.DataFrame([_dns(t0, "relay.apple.com", relay)]), rows]).to_parquet(call, index=False)
+    prev = [_use_file(tmp_path, prev_day, "2200", 30), call]
+    files = [_use_file(tmp_path, DAY, "0730", 60)]
+    opts = daily.InUseOptions.of({"rule": "orgs", "cutoff": 6, "criteria_filter": True})
+    rec = daily.compute_day(files, DAY, history_frame([]), code, {PHONE: "phone"}, [PHONE], opts,
+                            prev_files=daily.prev_evening_files(prev))
+    assert 109 <= rec["metrics"]["C4_F1_OnsetDelayFrom2200Min"] <= 110

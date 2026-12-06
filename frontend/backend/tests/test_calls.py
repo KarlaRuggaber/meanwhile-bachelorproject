@@ -179,3 +179,14 @@ def test_more_time_on_calls_stays_a_change_while_the_risk_is_off():
     ids = {f["id"] for f in out["flags"]}
     assert "change_fewer_calls" in ids and "fewer_calls" not in ids
     assert any(i["track"] == "call_minutes" for b in out["better_days"] for i in b["items"])
+
+
+def test_only_possible_call_packets_are_kept_for_the_detection():
+    """QUIC video, service ports and local traffic never enter the per-packet work (review of PR 80)."""
+    df = frame(flow("21:00:00", 5, "74.125.162.195", 443), flow("21:00:00", 5, "203.0.113.5", 51820),
+               flow("21:00:00", 5, "10.42.0.1", 5000), flow("21:00:00", 5, "157.240.17.62", 3478),
+               dns=[("g.whatsapp.net", "157.240.17.60"), ("www.example.org", "93.184.216.34")])
+    kept = calls.candidate_rows(df)
+    assert set(kept.loc[~kept["IsDNS"], "Destination IP"]) | set(kept.loc[~kept["IsDNS"], "Source IP"]) == \
+        {PHONE, "157.240.17.62"}
+    assert list(kept.loc[kept["IsDNS"], "DNS_ANS_NAME"]) == ["g.whatsapp.net"]

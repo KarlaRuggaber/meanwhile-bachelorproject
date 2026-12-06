@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import ipaddress
 from datetime import date
-from typing import Any
+from typing import Any, Iterable
 
 import numpy as np
 import pandas as pd
@@ -104,40 +104,60 @@ def service_of(remote: str, meta_blocks: set[str] = frozenset()) -> str:
     return "other"
 
 
+PACKET_COLUMNS = ["Timestamp", "Protocol", "Source IP", "Destination IP", "Source Port", "Destination Port", "Length"]
+
+
+def _kinds(addrs: Iterable[Any]) -> dict[str, str]:
+    out = {}
+    for a in addrs:
+        ip = _ip(a)
+        out[a] = "local" if ip is not None and ip.is_private else ("public" if ip is not None and ip.is_global else "")
+    return out
+
+
+def candidate_rows(df: pd.DataFrame) -> pd.DataFrame:
+    """The packets a call can be made of (UDP between a local device and a public address, not DNS, not QUIC on
+    443, no service port on either side) and the DNS answers for Meta's names (_meta_blocks); the index is kept.
+    Everything else, video streams over QUIC above all, is dropped before any per-packet work."""
+    if df is None or df.empty or not set(PACKET_COLUMNS).issubset(df.columns):
+        return pd.DataFrame(columns=PACKET_COLUMNS)
+    udp = df["Protocol"].astype(str).str.upper().eq("UDP")
+    dns = df["IsDNS"].fillna(False).astype(bool) if "IsDNS" in df.columns else pd.Series(False, index=df.index)
+    answers = pd.Series(False, index=df.index)
+    if {"DNS_ANS_IPS", "DNS_ANS_NAME"}.issubset(df.columns):
+        names = df["DNS_ANS_NAME"]
+        has = df["DNS_ANS_IPS"].notna() & names.notna()
+        if has.any():
+            answers.loc[has] = names.loc[has].astype(str).str.rstrip(".").str.endswith(META_NAMES)
+    ports_ok = ~df["Source Port"].isin(SERVICE_PORTS | {QUIC_PORT}) & ~df["Destination Port"].isin(SERVICE_PORTS | {QUIC_PORT})
+    pre = udp & ~dns & ports_ok
+    if pre.any():
+        sub = df.loc[pre, ["Source IP", "Destination IP"]].astype(str)
+        kind = _kinds(pd.unique(pd.concat([sub["Source IP"], sub["Destination IP"]])))
+        sk, dk = sub["Source IP"].map(kind), sub["Destination IP"].map(kind)
+        pre.loc[pre] = ((sk == "local") & (dk == "public")) | ((sk == "public") & (dk == "local"))
+    return df.loc[pre | answers]
+
+
 def call_flows(df: pd.DataFrame, day: date, meta_blocks: set[str] | None = None) -> pd.DataFrame:
     """The flows of a day that are calls: one row each with the device address, the remote address and
     port, start and end (seconds from midnight), kbit/s each way."""
-    cols = ["Timestamp", "Protocol", "Source IP", "Destination IP", "Source Port", "Destination Port", "Length"]
     empty = pd.DataFrame(columns=["dev", "remote", "rport", "start", "end", "up_kbps", "down_kbps"])
-    if df is None or df.empty or not set(cols).issubset(df.columns):
+    c = candidate_rows(df)
+    blocks = _meta_blocks(c) if meta_blocks is None else meta_blocks
+    if "IsDNS" in c.columns:
+        c = c.loc[~c["IsDNS"].fillna(False).astype(bool)]
+    if c.empty:
         return empty
-    u = df.loc[df["Protocol"].astype(str).str.upper().eq("UDP"), cols + (["IsDNS"] if "IsDNS" in df.columns else [])]
-    if "IsDNS" in u.columns:
-        u = u.loc[~u["IsDNS"].fillna(False).astype(bool)]
-    if u.empty:
-        return empty
-    addrs = pd.unique(pd.concat([u["Source IP"], u["Destination IP"]]).astype(str))
-    kind = {}
-    for a in addrs:
-        ip = _ip(a)
-        kind[a] = "local" if ip is not None and ip.is_private else ("public" if ip is not None and ip.is_global else "")
-    sk, dk = u["Source IP"].astype(str).map(kind), u["Destination IP"].astype(str).map(kind)
-    up = sk.eq("local") & dk.eq("public")
-    down = sk.eq("public") & dk.eq("local")
-    u, up = u.loc[up | down], up[up | down]
-    if u.empty:
-        return empty
+    up = c["Source IP"].astype(str).map(_kinds(pd.unique(c["Source IP"].astype(str)))).eq("local")
+    u = c
     r = pd.DataFrame({
         "dev": u["Source IP"].where(up, u["Destination IP"]).astype(str),
         "remote": u["Destination IP"].where(up, u["Source IP"]).astype(str),
         "rport": u["Destination Port"].where(up, u["Source Port"]),
         "lport": u["Source Port"].where(up, u["Destination Port"]),
-        "sec": ((u["Timestamp"] - pd.Timestamp(day)).dt.total_seconds() // 1).astype(int),
+        "sec": ((pd.to_datetime(u["Timestamp"]) - pd.Timestamp(day)).dt.total_seconds() // 1).astype(int),
         "upb": u["Length"].where(up, 0), "downb": u["Length"].where(~up, 0), "n": 1})
-    r = r.loc[~r["rport"].isin(SERVICE_PORTS | {QUIC_PORT}) & ~r["lport"].isin(SERVICE_PORTS)]
-    if r.empty:
-        return empty
-    blocks = _meta_blocks(df) if meta_blocks is None else meta_blocks
     relay = {a: service_of(a, blocks) != "other" for a in pd.unique(r["remote"])}
     r = r.loc[r["rport"].isin(CALL_PORTS) | r["remote"].map(relay)]
     if r.empty:
@@ -164,10 +184,10 @@ def day_calls(df: pd.DataFrame, day: date, ip_to_device: dict[str, str] | None =
     its address, as orgs.device_names), service ("meta", "microsoft", "apple" or "other") and whether it
     was a video call."""
     names = ip_to_device or {}
-    blocks = _meta_blocks(df) if df is not None and not df.empty else set()
-    flows = call_flows(df, day, blocks)
+    flows = call_flows(df, day)
     if flows.empty:
         return []
+    blocks = _meta_blocks(candidate_rows(df))
     flows = flows.assign(device=flows["dev"].map(lambda a: names.get(a) or a),
                          kbps=flows["up_kbps"] + flows["down_kbps"]).sort_values(["device", "start"])
     calls: list[dict[str, Any]] = []

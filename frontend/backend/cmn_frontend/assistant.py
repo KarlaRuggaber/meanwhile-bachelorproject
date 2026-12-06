@@ -303,6 +303,10 @@ day, how a period compares with the usual weeks, and how the scoring works. Rule
   about "the last day" or "yesterday", use "last_day_with_data" (today's date is "today") and say
   which day it is. A value that
   is missing from a day was not measured: say so in words, never write "null" or "none".
+- "minutes_on_calls" and "calls" of a day are voice and video calls through apps (for example WhatsApp or
+  Teams) recognised from the shape of the traffic: minutes and number of calls, 0 when there was none.
+  Calls over the mobile phone network never reach the router. Missing means not measured on that day,
+  never "no calls".
 - Do not compute your own averages, standard deviations, sums, trends or forecasts over days, also not
   when asked: say that you cannot work out new figures, then give the days' values (at most 7). Means
   and SDs that are in the data (the usual weeks, the baseline of a metric) may be quoted as they are.
