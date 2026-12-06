@@ -455,15 +455,20 @@ def prev_evening_files(files: list[Path]) -> list[Path]:
 def _prev_evening(prev_files: list[Path] | None, day: date, code: MetricCode, ip_to_device: dict[str, str],
                   ips: list[str] | None, options: InUseOptions) -> tuple[pd.DataFrame | None, pd.DataFrame | None]:
     """The day before's rows from 22:00, prepared like the day: all of them and, with timing_from_use,
-    those in the slots in use (the night of the timing features sees the same use as the day)."""
+    those in the slots in use (the night of the timing features sees the same use as the day, its calls
+    included, as the portal's quiet window does)."""
     if not prev_files:
         return None, None
     prev_day = day - timedelta(days=1)
-    df = filter_devices(prepare_day(read_partitions(prev_files), prev_day, code, options), ips)
+    raw = read_partitions(prev_files)
+    prev_calls = day_calls(raw, prev_day, ip_to_device, ips) if options.timing_from_use else []
+    df = filter_devices(prepare_day(raw, prev_day, code, options), ips)
+    del raw
     df = df.loc[df["Timestamp"].dt.hour >= NIGHT_FROM_HOUR] if not df.empty else df
     if not options.timing_from_use or df.empty:
         return df, df
     bins = activity_bins(df, prev_day, ip_to_device, options)
+    bins["calls"] = prev_calls
     used = df.loc[in_use_rows(df, prev_day, bins, ip_to_device, options)] if "orgs_devices" in bins else df.iloc[:0]
     return df, used
 

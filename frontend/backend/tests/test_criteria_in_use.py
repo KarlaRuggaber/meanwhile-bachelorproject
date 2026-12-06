@@ -120,3 +120,33 @@ def test_the_night_window_starts_the_evening_before(tmp_path):
     assert alone["C4_F1_OnsetDelayFrom2200Min"] is None               # quiet since 00:00 at least: onset unknown
     assert 89 <= both["C4_F1_OnsetDelayFrom2200Min"] <= 90             # asleep at 23:29
     assert alone["C4_F2_WakeAfter0400Min"] == both["C4_F2_WakeAfter0400Min"] == 210.0   # awake at 07:30
+
+
+def _call_file(tmp_path, day, hhmm, minutes, relay="157.240.17.62"):
+    """A WhatsApp-like call of `minutes` from hhmm: UDP to a Meta relay on 3478, 12 packets a second each way."""
+    t0 = datetime.combine(day, datetime.min.time()) + timedelta(hours=int(hhmm[:2]), minutes=int(hhmm[2:]))
+    rows = []
+    for s in range(minutes * 60):
+        t = t0 + timedelta(seconds=s)
+        for k in range(12):
+            base = {"Protocol": "UDP", "IsDNS": False, "DNS_QNAME": None, "DNS_ANS_NAME": None, "DNS_ANS_IPS": None}
+            rows.append({**base, "Timestamp": t + timedelta(milliseconds=k), "Source IP": PHONE,
+                         "Destination IP": relay, "Source Port": 50010, "Destination Port": 3478, "Length": 100})
+            rows.append({**base, "Timestamp": t + timedelta(milliseconds=500 + k), "Source IP": relay,
+                         "Destination IP": PHONE, "Source Port": 3478, "Destination Port": 50010, "Length": 120})
+    p = tmp_path / f"gw_test_real__{day:%Y%m%d}_{hhmm}.parquet"
+    pd.DataFrame(rows).to_parquet(p, index=False)
+    return p
+
+
+def test_a_call_the_evening_before_is_use_for_the_night_window(tmp_path):
+    """Use until 22:30, then a call 23:00-23:50 (a relay without a hostname): the criteria's onset is after the call,
+    as the portal's went-quiet time."""
+    code = daily.load_metric_code(load_settings().app_dir)
+    prev_day = DAY - timedelta(days=1)
+    prev = [_use_file(tmp_path, prev_day, "2200", 30), _call_file(tmp_path, prev_day, "2300", 50)]
+    files = [_use_file(tmp_path, DAY, "0730", 60)]
+    opts = daily.InUseOptions.of({"rule": "orgs", "cutoff": 6})
+    rec = daily.compute_day(files, DAY, history_frame([]), code, {PHONE: "phone"}, [PHONE], opts,
+                            prev_files=daily.prev_evening_files(prev))
+    assert 109 <= rec["metrics"]["C4_F1_OnsetDelayFrom2200Min"] <= 110      # quiet from 23:49/23:50, not from 22:29

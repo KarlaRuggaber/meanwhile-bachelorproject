@@ -142,6 +142,8 @@ RISKS: list[Risk] = [
 ]
 # Off until a care plan switches them on: calls are zero on most days and have no ground truth yet (the app test,
 # process/inuse/apptest.template.csv), so a few calls in the baseline and a quiet week must not flag on their own.
+# The switch covers the risk direction only: the change in the improving direction ("More time on calls") and its
+# better days stay, since they are shown to discuss, never as a risk.
 RISKS_OFF_BY_DEFAULT = frozenset({"fewer_calls"})
 CHANGE_ICON = "change"
 # Better days (expert call 03.12.: "Saturday evening you were in a better mood, what was going on?"): single days on
@@ -501,13 +503,13 @@ def _risk_flags(days: list[dict[str, Any]], dev_key: str, basis: str,
     days = [d for d in days if d["observed"].get("day_type") != "away_period"]
     for r in RISKS:
         enabled, z_need, need, sens = risk_setting(focus, r.id)
-        if not enabled:
+        if not enabled and r.id not in RISKS_OFF_BY_DEFAULT:
             continue
         window = [d for d in days if d["observed"].get(r.track) is not None][-FLAG_WINDOW:]
         unit = "nights" if r.track.startswith("quiet") or r.track == "night_minutes" else "days"
         devs = [(d["date"], (d["observed"].get(dev_key) or {}).get(r.track)) for d in window]
         hit = [day for day, zz in devs if zz is not None and zz * r.direction >= z_need]
-        if len(window) >= need and len(hit) >= need:
+        if enabled and len(window) >= need and len(hit) >= need:
             phrase = r.text if basis == "own" else r.text.replace("than usual", REFERENCE_PHRASE)
             flags.append({"id": r.id if basis == "own" else f"ref_{r.id}", "basis": basis,
                           "kind": "risk", "icon": TRACK_BY_KEY[r.track].icon,
@@ -534,7 +536,7 @@ def better_days(days: list[dict[str, Any]], focus: dict[str, Any] | None = None)
     """Days among the last BETTER_WINDOW complete days of the current phase (not away) with at least one measure
     clearly better than the person's usual range: the deviation (in SD) at least the risk's threshold, in the
     improving direction. [{date, items: [{track, text}]}], oldest first. A risk switched off in the care plan has no
-    better day either."""
+    better day either, except one that only covers its risk direction (RISKS_OFF_BY_DEFAULT)."""
     recent = [d for d in days if d["phase"] == "current" and d["complete"] and d["observed"].get("has_data")
               and d["observed"].get("day_type") != "away_period"][-BETTER_WINDOW:]
     out = []
@@ -545,7 +547,7 @@ def better_days(days: list[dict[str, Any]], focus: dict[str, Any] | None = None)
             short = BETTER_SHORT.get(r.id)
             enabled, z_need, _, _ = risk_setting(focus, r.id)
             zz = dev.get(r.track)
-            if short and enabled and zz is not None and -zz * r.direction >= z_need:
+            if short and (enabled or r.id in RISKS_OFF_BY_DEFAULT) and zz is not None and -zz * r.direction >= z_need:
                 items.append({"track": r.track, "text": short})
         if items:
             out.append({"date": d["date"], "items": items})

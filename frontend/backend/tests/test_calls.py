@@ -171,3 +171,11 @@ def test_calls_are_found_before_the_background_and_criteria_filters():
     got = daily.day_calls(raw, DAY, {PHONE: "karla_phone"}, [PHONE])
     assert [(c["device"], c["service"], c["minutes"]) for c in got] == [("karla_phone", "apple", 5.0)]
     assert daily.day_calls(raw, DAY, {PHONE: "karla_phone"}, ["10.42.0.99"]) == []      # another person's device
+
+
+def test_more_time_on_calls_stays_a_change_while_the_risk_is_off():
+    days, acts = _days([0] * 10 + [30] * 7)
+    out = ob.build(days, acts, {})
+    ids = {f["id"] for f in out["flags"]}
+    assert "change_fewer_calls" in ids and "fewer_calls" not in ids
+    assert any(i["track"] == "call_minutes" for b in out["better_days"] for i in b["items"])
