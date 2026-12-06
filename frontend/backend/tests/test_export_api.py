@@ -98,3 +98,23 @@ def test_daily_table_is_preferred(tmp_path):
     p = sorted((s.processed_dir / DS).glob("*20261109_2000.parquet"))[0]
     os.utime(p, (t + 20, t + 20))
     assert export_dataset(DS, s)["computed"] == 1
+
+
+def test_the_next_day_gets_the_calls_of_the_day_befores_record(tmp_path, monkeypatch):
+    """The evening's calls come from the day before's record, found with that whole day's DNS (review of PR 80)."""
+    from cmn_frontend import daily
+    s = make_run(tmp_path)
+    real, seen = daily.compute_day, {}
+
+    def spy(files, day, *args):
+        rec = real(files, day, *args)
+        seen[day] = args[-1]                        # prev_calls, the last argument export passes
+        if day == date(2026, 11, 8):
+            rec["activity"]["calls"] = [{"start": 1350, "end": 1399, "minutes": 50.0, "device": "test_a_phone",
+                                         "service": "meta", "video": False}]
+        return rec
+
+    monkeypatch.setattr(daily, "compute_day", spy)
+    export_dataset(DS, s)
+    assert seen[date(2026, 11, 8)] is None
+    assert [c["start"] for c in seen[date(2026, 11, 9)]] == [1350]

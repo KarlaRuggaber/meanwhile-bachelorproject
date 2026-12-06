@@ -122,8 +122,8 @@ def test_the_night_window_starts_the_evening_before(tmp_path):
     assert alone["C4_F2_WakeAfter0400Min"] == both["C4_F2_WakeAfter0400Min"] == 210.0   # awake at 07:30
 
 
-def _call_file(tmp_path, day, hhmm, minutes, relay="157.240.17.62"):
-    """A WhatsApp-like call of `minutes` from hhmm: UDP to a Meta relay on 3478, 12 packets a second each way."""
+def _call_file(tmp_path, day, hhmm, minutes, relay="157.240.17.62", port=3478):
+    """A WhatsApp-like call of `minutes` from hhmm: UDP to a Meta relay on `port`, 12 packets a second each way."""
     t0 = datetime.combine(day, datetime.min.time()) + timedelta(hours=int(hhmm[:2]), minutes=int(hhmm[2:]))
     rows = []
     for s in range(minutes * 60):
@@ -131,9 +131,9 @@ def _call_file(tmp_path, day, hhmm, minutes, relay="157.240.17.62"):
         for k in range(12):
             base = {"Protocol": "UDP", "IsDNS": False, "DNS_QNAME": None, "DNS_ANS_NAME": None, "DNS_ANS_IPS": None}
             rows.append({**base, "Timestamp": t + timedelta(milliseconds=k), "Source IP": PHONE,
-                         "Destination IP": relay, "Source Port": 50010, "Destination Port": 3478, "Length": 100})
+                         "Destination IP": relay, "Source Port": 50010, "Destination Port": port, "Length": 100})
             rows.append({**base, "Timestamp": t + timedelta(milliseconds=500 + k), "Source IP": relay,
-                         "Destination IP": PHONE, "Source Port": 3478, "Destination Port": 50010, "Length": 120})
+                         "Destination IP": PHONE, "Source Port": port, "Destination Port": 50010, "Length": 120})
     p = tmp_path / f"gw_test_real__{day:%Y%m%d}_{hhmm}.parquet"
     pd.DataFrame(rows).to_parquet(p, index=False)
     return p
@@ -169,3 +169,28 @@ def test_a_facetime_call_the_filters_remove_still_ends_the_evening(tmp_path):
     rec = daily.compute_day(files, DAY, history_frame([]), code, {PHONE: "phone"}, [PHONE], opts,
                             prev_files=daily.prev_evening_files(prev))
     assert 109 <= rec["metrics"]["C4_F1_OnsetDelayFrom2200Min"] <= 110
+
+
+def test_an_evening_call_to_a_relay_known_only_from_dns_before_2200_ends_the_evening(tmp_path):
+    """A WhatsApp name resolved to 193.135.148.99 at 21:40, then a call 22:30-23:20 to 193.135.148.225 on a
+    non-STUN port: only the whole day's DNS makes it a Meta relay. The day before's record has the call, and the
+    night window takes it from there (review of PR 80); found on the evening's partitions alone it is missed."""
+    code = daily.load_metric_code(load_settings().app_dir)
+    prev_day = DAY - timedelta(days=1)
+    t0 = datetime.combine(prev_day, datetime.min.time()) + timedelta(hours=21, minutes=40)
+    dns = tmp_path / f"gw_test_real__{prev_day:%Y%m%d}_2100.parquet"
+    pd.DataFrame([_dns(t0, "g.whatsapp.net", "193.135.148.99")]).to_parquet(dns, index=False)
+    prev = [dns, _use_file(tmp_path, prev_day, "2200", 30),
+            _call_file(tmp_path, prev_day, "2230", 50, relay="193.135.148.225", port=40000)]
+    files = [_use_file(tmp_path, DAY, "0730", 60)]
+    opts = daily.InUseOptions.of({"rule": "orgs", "cutoff": 6})
+    names = {PHONE: "phone"}
+    before = daily.compute_day(prev, prev_day, history_frame([]), code, names, [PHONE], opts)
+    assert [(c["start"], c["service"]) for c in before["activity"]["calls"]] == [(22 * 60 + 30, "meta")]
+    evening = daily.prev_evening_files(prev)
+    assert dns not in evening
+    rec = daily.compute_day(files, DAY, history_frame([]), code, names, [PHONE], opts, prev_files=evening,
+                            prev_calls=before["activity"]["calls"])
+    assert 79 <= rec["metrics"]["C4_F1_OnsetDelayFrom2200Min"] <= 80        # quiet from 23:19/23:20
+    alone = daily.compute_day(files, DAY, history_frame([]), code, names, [PHONE], opts, prev_files=evening)
+    assert alone["metrics"]["C4_F1_OnsetDelayFrom2200Min"] < 31              # without it: asleep at 22:29

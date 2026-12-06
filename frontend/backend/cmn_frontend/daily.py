@@ -479,10 +479,13 @@ def prev_evening_files(files: list[Path]) -> list[Path]:
 
 
 def _prev_evening(prev_files: list[Path] | None, day: date, code: MetricCode, ip_to_device: dict[str, str],
-                  ips: list[str] | None, options: InUseOptions) -> tuple[pd.DataFrame | None, pd.DataFrame | None]:
+                  ips: list[str] | None, options: InUseOptions, prev_calls: list[dict[str, Any]] | None = None
+                  ) -> tuple[pd.DataFrame | None, pd.DataFrame | None]:
     """The day before's rows from 22:00, prepared like the day: all of them and, with timing_from_use,
     those in the slots in use (the night of the timing features sees the same use as the day, its calls
-    included, as the portal's quiet window does)."""
+    included, as the portal's quiet window does). `prev_calls`: the calls of the day before's own record,
+    found with that whole day's DNS answers (a Meta relay in a provider's network may be known only from a
+    lookup before 22:00, which the evening's partitions do not have); without it they are found here."""
     if not prev_files:
         return None, None
     prev_day = day - timedelta(days=1)
@@ -494,7 +497,8 @@ def _prev_evening(prev_files: list[Path] | None, day: date, code: MetricCode, ip
     crows = crows.loc[crows["Timestamp"].dt.hour >= NIGHT_FROM_HOUR] if not crows.empty else crows
     if not options.timing_from_use or (df.empty and crows.empty):
         return df, df
-    prev_calls = calls.day_calls(crows, prev_day, ip_to_device)
+    if prev_calls is None:
+        prev_calls = calls.day_calls(crows, prev_day, ip_to_device)
     bins = activity_bins(df, prev_day, ip_to_device, options)
     bins["calls"] = prev_calls
     used = df.loc[in_use_rows(df, prev_day, bins, ip_to_device, options)] if "orgs_devices" in bins else df.iloc[:0]
@@ -507,10 +511,11 @@ def _prev_evening(prev_files: list[Path] | None, day: date, code: MetricCode, ip
 def compute_day(files: list[Path], day: date, history: pd.DataFrame, code: MetricCode,
                 ip_to_device: dict[str, str], ips: list[str] | None = None,
                 options: InUseOptions = NO_OPTIONS, prev_files: list[Path] | None = None,
-                kinds: Any = None) -> dict[str, Any]:
+                kinds: Any = None, prev_calls: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """The day record. `prev_files`: the day before's partitions from 22:00 (prev_evening_files), for the
-    night window of sleep onset and wake; None when that day has no partitions. `kinds`: see prepare_day."""
-    prev_all, prev_used = _prev_evening(prev_files, day, code, ip_to_device, ips, options)
+    night window of sleep onset and wake; None when that day has no partitions. `kinds`: see prepare_day.
+    `prev_calls`: the calls in the day before's record (see _prev_evening)."""
+    prev_all, prev_used = _prev_evening(prev_files, day, code, ip_to_device, ips, options, prev_calls)
     raw = read_partitions(files)
     n_raw = int(len(raw))
     crows = call_rows(raw, day, ips)
