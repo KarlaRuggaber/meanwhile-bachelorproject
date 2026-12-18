@@ -236,7 +236,10 @@ packet rule:
   without a device is common, so the network is expected to miss much of the time awake);
 - the thesis metrics of the day record: C4_F1 onset and C4_F2 wake (left out when clamped at 04:00) against the
   Fitbit, and C4_F5 micro-sessions against the Fitbit's waking episodes 01-07 (Spearman);
-- away periods of the care plan and nights without network data on both days are left out of the summary.
+- left out of the summary, each counted: away periods of the care plan; Fitbit sleeps with less than an hour
+  between 00:00 and 06:00 (not a night); nights with a gap in the gateway's recording before the devices came back
+  in the morning (one gap over 15 minutes, or over 30 minutes in all; the day records store which 5-minute slots
+  were recorded, `recorded_slots`); and everything, unless the person ticked the research box in My week.
 
 First finding (18.12.): the quiet window often starts before falling asleep, because short phone uses after midnight
 are merged into it. Options for Thierry's review: [QuietWindowOnset.md](QuietWindowOnset.md).

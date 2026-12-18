@@ -22,8 +22,11 @@ Left out of the summary (review of PR 82), each counted in the report:
 - nights the person did not agree to: without the tick "my nights may go into the comparison for the thesis" in My
   week, nothing is compared at all (NotAgreed);
 - away periods of the care plan;
-- nights whose two days the gateway did not record (nearly) whole (store.recorded_all_day): a missing hour would
-  count as "quiet", and the day still running has no morning yet;
+- nights with a gap in the gateway's recording (one over 15 minutes, or over 30 minutes in all) between 18:00
+  and the end of the quiet window, when the devices came back (store.night_recorded and night_mask, by the recorded
+  5-minute slots of both days): a missing hour would count as "quiet", and the day still running has no morning
+  yet. A gap after the devices came back changes neither the quiet window nor C4; its slots are left out of the
+  slot counts. Records from before the recorded slots were stored: both days have to be recorded whole;
 - Fitbit sleeps that are not a night: less than NIGHT_OVERLAP_MIN of them between 00:00 and 06:00 (an evening doze,
   a watch that was charging overnight and only caught the evening). A single person: a case study, not a validation study. The Fitbit's sleep
 is itself an estimate (consumer wearables tend to miss short times awake).
@@ -47,7 +50,7 @@ from typing import Any, Iterable
 from . import care as care_mod, observed
 from .profiles import Profile, ProfileStore, in_use_rule
 from .settings import Settings, load_settings
-from .store import DayStore, recorded_all_day
+from .store import NIGHT_MAX_GAP_SLOTS, DayStore, gaps_ok, night_mask, night_recorded
 from .wearables import Wearables
 
 BIN = observed.BIN_MIN
@@ -115,18 +118,20 @@ def _slot_range(a: float, b: float) -> range:
     return range(max(0, math.floor((a - WIN_FROM) / BIN)), min(N_BINS, math.ceil((b - WIN_FROM) / BIN)))
 
 
-def compare_slots(night: dict[str, Any], slots: list[bool]) -> dict[str, Any]:
-    """Slot-level agreement of one night (see the module docstring)."""
+def compare_slots(night: dict[str, Any], slots: list[bool], recorded: list[bool] | None = None) -> dict[str, Any]:
+    """Slot-level agreement of one night (see the module docstring); slots the gateway did not record are left
+    out (`recorded`)."""
+    rec = recorded or [True] * N_BINS
     asleep = asleep_slots(night)
-    in_period = set(_slot_range(night["start_min"], night["end_min"]))
-    n_asleep = sum(asleep)
-    use_asleep = sum(1 for s, u in zip(asleep, slots) if s and u)
+    in_period = {i for i in _slot_range(night["start_min"], night["end_min"]) if rec[i]}
+    n_asleep = sum(1 for i in range(N_BINS) if asleep[i] and rec[i])
+    use_asleep = sum(1 for i in range(N_BINS) if asleep[i] and slots[i] and rec[i])
     quiet_asleep = n_asleep - use_asleep
-    n_awake = N_BINS - n_asleep
-    use_awake = sum(1 for s, u in zip(asleep, slots) if not s and u)
-    eps = waking_episodes(night)
+    n_awake = sum(rec) - n_asleep
+    use_awake = sum(1 for i in range(N_BINS) if not asleep[i] and slots[i] and rec[i])
+    eps = [(a, b) for a, b in waking_episodes(night) if all(rec[i] for i in _slot_range(a, b))]
     seen = sum(1 for a, b in eps if any(slots[i] for i in _slot_range(a - EPISODE_MARGIN, b + EPISODE_MARGIN)))
-    n_quiet = sum(1 for u in slots if not u)
+    n_quiet = sum(1 for i in range(N_BINS) if not slots[i] and rec[i])
     return {
         "asleep_min": n_asleep * BIN, "use_while_asleep_min": use_asleep * BIN,
         "awake_in_period_min": sum(1 for i in in_period if not asleep[i]) * BIN,
@@ -159,10 +164,28 @@ def _diff(a: float | None, b: float | None) -> float | None:
     return None if a is None or b is None else round(a - b, 1)
 
 
+def quiet_of(slots: list[bool]) -> dict[str, float] | None:
+    """observed.quiet_window of the window's slots (index 0: 18:00 of the evening before)."""
+    offset = (24 - observed.NIGHT_FROM_HOUR) * 60 // BIN
+    prev = [False] * (observed.NIGHT_FROM_HOUR * 60 // BIN) + slots[:offset]
+    cur = slots[offset:] + [False] * (observed.BINS_PER_DAY - (len(slots) - offset))
+    return observed.quiet_window(prev, cur)
+
+
+def recorded_until_morning(slots: list[bool] | None, recorded: list[bool]) -> bool:
+    """No outage (store.gaps_ok) from 18:00 until the devices came back in the morning."""
+    qw = quiet_of(slots) if slots is not None else None
+    if not qw:
+        return False
+    end = min(N_BINS, math.ceil((qw["quiet_end"] - WIN_FROM) / BIN) + 1)
+    return gaps_ok(recorded[:end])
+
+
 def compare_night(night: dict[str, Any], slots_by_rule: dict[str, list[bool] | None],
-                  rec: dict[str, Any] | None, away: bool, network: str = "ok") -> dict[str, Any]:
+                  rec: dict[str, Any] | None, away: bool, network: str = "ok",
+                  recorded: list[bool] | None = None) -> dict[str, Any]:
     """One row: the Fitbit's night, and per rule the quiet window and the slot agreement; the C4 values.
-    `network`: "ok", "missing" (no record of one of the two days) or "partial" (not recorded whole): the network
+    `network`: "ok", "missing" (no record of one of the two days) or "partial" (a recording gap): the network
     side and C4 only for "ok"."""
     if network != "ok":
         slots_by_rule = {k: None for k in slots_by_rule}
@@ -175,12 +198,7 @@ def compare_night(night: dict[str, Any], slots_by_rule: dict[str, list[bool] | N
         "fitbit_awake_count": night.get("awake_count"),
     }
     for rule, slots in slots_by_rule.items():
-        qw = None
-        if slots is not None:
-            offset = (24 - observed.NIGHT_FROM_HOUR) * 60 // BIN
-            prev = [False] * (observed.NIGHT_FROM_HOUR * 60 // BIN) + slots[:offset]
-            cur = slots[offset:] + [False] * (observed.BINS_PER_DAY - (len(slots) - offset))
-            qw = observed.quiet_window(prev, cur)
+        qw = quiet_of(slots) if slots is not None else None
         p = f"{rule}_"
         row[p + "network"] = slots is not None
         row[p + "quiet_start_min"] = qw["quiet_start"] if qw else None
@@ -190,7 +208,7 @@ def compare_night(night: dict[str, Any], slots_by_rule: dict[str, list[bool] | N
         row[p + "duration_diff_min"] = (None if not qw else
                                         round(qw["quiet_hours"] * 60 - (night["end_min"] - night["start_min"]), 1))
         if slots is not None:
-            row.update({p + k: v for k, v in compare_slots(night, slots).items()})
+            row.update({p + k: v for k, v in compare_slots(night, slots, recorded).items()})
     c4 = _c4(rec)
     row.update(c4)
     row["c4_onset_diff_min"] = _diff(c4["c4_onset_min"], night["start_min"])
@@ -218,12 +236,16 @@ def _night_slots_by_date(records: list[tuple[date, dict[str, Any]]], rules: dict
     return out
 
 
-def network_data(rec_by_date: dict[date, dict[str, Any]], d: date) -> str:
-    """Whether the network saw the whole night that ends on `d` (both days recorded whole; see the docstring)."""
-    recs = [rec_by_date.get(d - timedelta(days=1)), rec_by_date.get(d)]
-    if any(r is None for r in recs):
-        return "missing"
-    return "ok" if all(recorded_all_day(r) for r in recs) else "partial"
+def network_data(rec_by_date: dict[date, dict[str, Any]], d: date, slots: list[bool] | None = None
+                 ) -> tuple[str, list[bool] | None]:
+    """Whether the gateway recorded the night that ends on `d`: ("ok" | "partial" | "missing", recorded per slot
+    or None). A night with a gap only after the devices came back (`slots`: the person's rule) is "ok"."""
+    prev, cur = rec_by_date.get(d - timedelta(days=1)), rec_by_date.get(d)
+    hours = (observed.NIGHT_FROM_HOUR, observed.NIGHT_TO_HOUR)
+    status, mask = night_recorded(prev, cur, *hours), night_mask(prev, cur, *hours)
+    if status == "partial" and mask is not None and recorded_until_morning(slots, mask):
+        status = "ok"
+    return status, mask
 
 
 def compare(profile: Profile, settings: Settings, first: str | None = None, last: str | None = None,
@@ -246,9 +268,9 @@ def compare(profile: Profile, settings: Settings, first: str | None = None, last
     rows = []
     for n in nights:
         d = date.fromisoformat(n["date"])
+        status, mask = network_data(rec_by_date, d, slots["portal"].get(d))
         rows.append(compare_night(n, {name: slots[name].get(d) for name in rules}, rec_by_date.get(d),
-                                  care_mod.day_type(None, away, n["date"]) == "away_period",
-                                  network_data(rec_by_date, d)))
+                                  care_mod.day_type(None, away, n["date"]) == "away_period", status, mask))
     return {"profile": profile.id,
             "rules": {k: {"rule": v["rule"], "applied": v.get("applied"), "cutoff": v["cutoff"]} for k, v in rules.items()},
             "nights": rows, "summary": summarize(rows, list(rules))}
@@ -363,7 +385,9 @@ def report(res: dict[str, Any]) -> str:
     s = res["summary"]
     lines = [f"Fitbit sleeps of {res['profile']}: {s['nights_fitbit']}. Left out: {s['nights_away']} in away periods, "
              f"{s['sleeps_outside_night']} not a night (under {NIGHT_OVERLAP_MIN} min between 00:00 and 06:00), "
-             f"{s['nights_partial']} not recorded whole by the gateway, {s['nights_missing']} without network data.",
+             f"{s['nights_partial']} with a gap in the gateway's recording before the devices came back "
+             f"(one over {NIGHT_MAX_GAP_SLOTS * 5} min or more in all), "
+             f"{s['nights_missing']} without network data.",
              "Differences: network minus Fitbit, in minutes (positive: the devices went quiet / came back later).", ""]
     for rule in ("portal", "packets"):
         r, info = s[rule], res["rules"][rule]
@@ -409,7 +433,7 @@ def report(res: dict[str, Any]) -> str:
                      f"{_hm(r['c4_onset_min'])}/{_hm(r['c4_wake_min'])}     "
                      + (f"{r.get('portal_waking_episodes_with_use', '–')}/{r.get('portal_waking_episodes', '–')}")
                      + ("  away" if r["away"] else "") + ("  not a night" if r["outside_night"] else "")
-                     + {"ok": "", "missing": "  no network data", "partial": "  not recorded whole"}[r["network_data"]])
+                     + {"ok": "", "missing": "  no network data", "partial": "  recording gap"}[r["network_data"]])
     return "\n".join(lines)
 
 

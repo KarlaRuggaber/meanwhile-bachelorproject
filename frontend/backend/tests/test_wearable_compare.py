@@ -106,6 +106,44 @@ def test_is_night_needs_an_hour_between_midnight_and_six():
     assert not C.is_night(fitbit("2026-12-17", 330, 600))            # 05:30-10:00: only 30 min before 06:00
 
 
+def test_a_night_is_judged_by_its_own_hours():
+    from cmn_frontend.store import night_recorded
+
+    def mask(*gaps):                                  # gaps as (from slot, to slot), end excluded
+        m = ["1"] * 288
+        for a, b in gaps:
+            m[a:b] = ["0"] * (b - a)
+        return "".join(m)
+    whole = {"recorded_slots": mask()}
+    assert night_recorded(whole, whole) == "ok"
+    # the morning recorded until 13:35, nothing after: a gap in the window (judged by the comparison, below)
+    assert night_recorded(whole, {"recorded_slots": mask((164, 288))}) == "partial"
+    assert night_recorded({"recorded_slots": mask((0, 200))}, whole) == "ok"         # a gap the day before at noon
+    assert night_recorded(whole, {"recorded_slots": mask((36, 48))}) == "partial"    # 03:00-04:00 missing
+    assert night_recorded(whole, {"recorded_slots": mask((36, 39))}) == "ok"         # 15 min: lost partitions
+    four = {"recorded_slots": mask((27, 28), (43, 44), (45, 46), (49, 50))}           # 4 lost partitions, 20 min
+    assert night_recorded(whole, four) == "ok"
+    seven = {"recorded_slots": mask(*[(i, i + 1) for i in range(20, 34, 2)])}          # 7 lost: 35 min in all
+    assert night_recorded(whole, seven) == "partial"
+    assert night_recorded(whole, {"recorded_slots": mask((36, 40))}) == "partial"    # one gap of 20 min
+    assert night_recorded(whole, {"recorded_slots": mask((100, 168))}) == "partial"  # the day still running
+    assert night_recorded(None, whole) == "missing"
+
+    # the comparison: a gap after the devices came back (07:00) does not matter, one before it does
+    records = {date(2026, 12, 16): whole, date(2026, 12, 17): {"recorded_slots": mask((164, 288))}}
+    slots = slots_of([("20:00", "23:30")], [("07:00", "09:00")])
+    status, rec_mask = C.network_data(records, date(2026, 12, 17), slots)
+    assert status == "ok" and rec_mask.count(False) == 4
+    row = C.compare_night(fitbit("2026-12-17", -20, 410), {"portal": slots}, None, False, status, rec_mask)
+    assert row["portal_quiet_end_min"] == 420 and row["portal_tn"] + row["portal_fp"] == row["portal_awake_slots"]
+    assert row["portal_awake_slots"] == C.N_BINS - 4 - row["portal_asleep_min"] // 5      # the 4 gap slots left out
+    records[date(2026, 12, 17)] = {"recorded_slots": mask((48, 60))}                     # 04:00-05:00 missing
+    assert C.network_data(records, date(2026, 12, 17), slots)[0] == "partial"
+    # records from before the slots were stored: both days have to be recorded whole
+    assert night_recorded({"n_partitions": 288}, {"n_partitions": 287}) == "ok"
+    assert night_recorded({"n_partitions": 288}, {"n_partitions": 164}) == "partial"
+
+
 def test_compare_leaves_out_away_periods_unrecorded_hours_and_sleeps_outside_the_night(tmp_path):
     s = make_run(tmp_path)
     p = Profile(id="thierry", name="Thierry", source="gw_thierry_a")
@@ -141,5 +179,5 @@ def test_compare_leaves_out_away_periods_unrecorded_hours_and_sleeps_outside_the
     assert sm["c4"]["onset"]["n"] == 2 and sm["c4"]["onset"]["bias_min"] == -10   # 23:30 against 23:40
     assert res["rules"]["portal"]["applied"] == "packets"
     text = C.report(res)
-    assert "went quiet vs fell asleep" in text and "not recorded whole" in text and "not a night" in text
+    assert "went quiet vs fell asleep" in text and "recording gap" in text and "not a night" in text
     assert C.to_csv(res["nights"]).splitlines()[0].startswith("date,away,outside_night,network_data,")

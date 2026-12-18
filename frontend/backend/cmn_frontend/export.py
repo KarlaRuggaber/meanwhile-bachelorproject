@@ -26,7 +26,7 @@ from . import daily, sites
 from .groundtruth import load_devices
 from .partitions import day_signature, list_datasets, partition_start, partitions_by_day
 from .settings import Settings, load_settings
-from .store import DayStore, code_version, history_frame
+from .store import DayStore, code_version, history_frame, recorded_slots
 
 log = logging.getLogger("cmn_frontend.export")
 
@@ -102,8 +102,12 @@ def export_dataset(dataset: str, settings: Settings, code: daily.MetricCode | No
                 and (source == "computed" or cached.get("table_signature") == table_sig))
         same_kinds = bool(cached) and cached.get("site_kinds") == (None if kinds is None else sites.kinds_of(
             ((cached.get("activity") or {}).get("sites") or {}), kinds))
+        slots = recorded_slots(partition_start(p) for p in files)
         if same and same_kinds:
             stats["cached"] += 1
+            if cached.get("recorded_slots") != slots:      # records from before it was stored: added, nothing recomputed
+                cached["recorded_slots"] = slots
+                store.save(name, day, cached)
             history.append(cached)
             continue
         # Only the kinds changed (the hourly classifier answered): this day is computed again, the later ones stay.
@@ -138,6 +142,7 @@ def export_dataset(dataset: str, settings: Settings, code: daily.MetricCode | No
                                                                      kinds),
             "computed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "n_partitions": len(files),
+            "recorded_slots": slots,
             "last_partition_start": last_start.isoformat() if last_start else None,
             "seconds": round(time.monotonic() - t0, 1),
         })

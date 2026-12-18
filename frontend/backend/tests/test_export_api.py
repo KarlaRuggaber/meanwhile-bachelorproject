@@ -32,6 +32,8 @@ def test_partitions_by_day(run):
 def test_cache_records(run):
     rec = DayStore(run.cache_dir).load(DS, date(2026, 11, 8))
     assert rec["n_partitions"] == 3 and rec["packets_kept"] > 0
+    slots = rec["recorded_slots"]                                 # which 5-minute slots the gateway recorded
+    assert len(slots) == 288 and slots.count("1") == 3 and slots[8 * 12] == "1"
     assert rec["metrics"]["Date"].startswith("2026-11-08")
     assert len(rec["metrics"]) > 20                               # base record + criterion metrics
     act = rec["activity"]
@@ -52,6 +54,15 @@ def test_incremental_and_cascade(run):
     p = sorted((run.processed_dir / DS).glob("*20261109_2000.parquet"))[0]
     os.utime(p, (t + 5, t + 5))
     assert export_dataset(DS, run) == {"computed": 1, "imported": 0, "cached": 1, "skipped": 0}
+
+
+def test_records_from_before_get_their_recorded_slots_without_a_recomputation(run):
+    store = DayStore(run.cache_dir)
+    rec = store.load(DS, date(2026, 11, 8))
+    want = rec.pop("recorded_slots")
+    store.save(DS, date(2026, 11, 8), rec)
+    assert export_dataset(DS, run) == {"computed": 0, "imported": 0, "cached": 2, "skipped": 0}
+    assert store.load(DS, date(2026, 11, 8))["recorded_slots"] == want
 
 
 def test_ip_cache_does_not_change_results(run):
