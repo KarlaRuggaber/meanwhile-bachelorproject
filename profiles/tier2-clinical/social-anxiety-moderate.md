@@ -1,7 +1,7 @@
 # Profile: Social Anxiety Disorder (moderate)
 
 **Tier:** 2
-**Status:** draft
+**Status:** reviewed by Lukasz Smigielski
 **Baseline reference:** `tier0-healthy/student.md`
 **Suicidality overlay:** none
 

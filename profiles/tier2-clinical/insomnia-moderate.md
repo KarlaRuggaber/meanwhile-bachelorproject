@@ -1,7 +1,7 @@
 # Profile: Insomnia Disorder (moderate)
 
 **Tier:** 2
-**Status:** draft
+**Status:** reviewed by Lukasz Smigielski
 **Baseline reference:** `tier0-healthy/9to5-worker.md`
 **Suicidality overlay:** none
 

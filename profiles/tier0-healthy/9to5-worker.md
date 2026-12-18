@@ -1,7 +1,7 @@
 # Profile: 9-to-5 worker (healthy baseline)
 
 **Tier:** 0
-**Status:** draft
+**Status:** reviewed by Lukasz Smigielski
 **Baseline reference:** N/A (Tier 0)
 **Suicidality overlay:** none
 
