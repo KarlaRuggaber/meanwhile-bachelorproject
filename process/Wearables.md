@@ -1,9 +1,17 @@
 # Wearables: Fitbit sleep (Google Health API) next to the network signals
 
-Status 18.12.2026: **step 1 to 3 built** (branch `wearables-fitbit`): the connection in "My week", the status for
-clinicians in Settings, the hourly sync and the per-night files. Not yet: the Google Cloud project (section 3, to do
-by hand), the comparison for the thesis (section 7) and the bar in the quiet chart (section 6). Thierry wears a
-**Fitbit** (Google Health); the first version of this plan assumed a WHOOP and is kept as an alternative in section 11.
+Status 18.12.2026: **steps 1 to 3 and 5 done** (PR 82, approved by Thierry): the Google Cloud project, the connection
+in "My week", the status for clinicians in Settings, the hourly sync on the HP and the per-night files, and the
+comparison for the thesis (section 7), with the last use before the long quiet in the quiet-window chart
+([QuietWindowOnset.md](QuietWindowOnset.md)). Thierry is connected and his nights sync every hour.
+Still open:
+- **Publishing the Google app** (section 3, step 2): it is still in "Testing", so the login ends 7 days after
+  consent. Karla publishes it on Monday, 21.12.; the Branding page has to be completed first.
+- **Step 4, the Fitbit sleep in the quiet-window chart** (section 6): planned, not built; a separate PR after PR 82.
+- The totals for the thesis report: once the gateway has recorded Thierry for another one or two weeks.
+
+Thierry wears a **Fitbit** (Google Health); the first version of this plan assumed a WHOOP and is kept as an
+alternative in section 11.
 
 ### Decisions (18.12.)
 
@@ -24,11 +32,11 @@ asleep" (Detail tab / UI).
 
 1. [Why](#1-why)
 2. [Fitbit data today: the Google Health API](#2-fitbit-data-today-the-google-health-api)
-3. [Step 1: the Google Cloud project](#3-step-1-the-google-cloud-project-thierry-or-karla-about-30-minutes)
-4. [Step 2: connecting a person](#4-step-2-connecting-a-person)
-5. [Step 3: fetching every hour](#5-step-3-fetching-every-hour-hp)
-6. [Step 4: in the portal](#6-step-4-in-the-portal)
-7. [Step 5: for the thesis](#7-step-5-for-the-thesis)
+3. [Step 1: the Google Cloud project](#3-step-1-the-google-cloud-project-done-publishing-on-2112)
+4. [Step 2: connecting a person](#4-step-2-connecting-a-person-built)
+5. [Step 3: fetching every hour](#5-step-3-fetching-every-hour-hp-built)
+6. [Step 4: in the portal](#6-step-4-in-the-portal-planned-not-built)
+7. [Step 5: for the thesis](#7-step-5-for-the-thesis-built-cmn_frontendwearable_comparepy)
 8. [Privacy and consent](#8-privacy-and-consent)
 9. [Tests](#9-tests)
 10. [Effort](#10-effort-rough)
@@ -117,7 +125,7 @@ OAuth 2.0 Playground) and while setting up the consent screen, before any code i
 Already confirmed on Google's setup page (05.12.): an unverified app may have up to 100 users; in "Testing" the login
 expires after 7 days, and once published it lasts until revoked or unused for about six months.
 
-## 3. Step 1: the Google Cloud project (Thierry or Karla, about 30 minutes)
+## 3. Step 1: the Google Cloud project (done, publishing on 21.12.)
 
 1. **Project:** in the Google Cloud console, create a project, e.g. "Meanwhile research prototype", and **enable the
    Google Health API** in it.
@@ -196,7 +204,7 @@ sudo systemctl enable --now cmn-wearables.timer
 sudo docker exec cmn-portal-v3 python -m cmn_frontend.wearables status
 ```
 
-## 6. Step 4: in the portal
+## 6. Step 4: in the portal (planned, not built)
 
 1. **"Devices quiet at night" chart:**
    - next to the quiet bar, a second, thin bar **"asleep (Fitbit)"** per night;
