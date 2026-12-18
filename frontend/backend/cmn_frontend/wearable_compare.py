@@ -16,8 +16,16 @@ network saw in the same night, on three levels:
    against the Fitbit's onset, wake and waking episodes starting 01:00-06:59.
 
 The network side is computed twice: with the person's own "in use" rule (what the portal uses) and with the plain
-packet rule, so the gain of the calibration shows. Away periods of the care plan and nights without network data
-on both days are left out of the summary. A single person: a case study, not a validation study. The Fitbit's sleep
+packet rule, so the gain of the calibration shows.
+
+Left out of the summary (review of PR 82), each counted in the report:
+- nights the person did not agree to: without the tick "my nights may go into the comparison for the thesis" in My
+  week, nothing is compared at all (NotAgreed);
+- away periods of the care plan;
+- nights whose two days the gateway did not record (nearly) whole (store.recorded_all_day): a missing hour would
+  count as "quiet", and the day still running has no morning yet;
+- Fitbit sleeps that are not a night: less than NIGHT_OVERLAP_MIN of them between 00:00 and 06:00 (an evening doze,
+  a watch that was charging overnight and only caught the evening). A single person: a case study, not a validation study. The Fitbit's sleep
 is itself an estimate (consumer wearables tend to miss short times awake).
 
     python -m cmn_frontend.wearable_compare --profile thierry [--first YYYY-MM-DD] [--last YYYY-MM-DD]
@@ -39,7 +47,7 @@ from typing import Any, Iterable
 from . import care as care_mod, observed
 from .profiles import Profile, ProfileStore, in_use_rule
 from .settings import Settings, load_settings
-from .store import DayStore
+from .store import DayStore, recorded_all_day
 from .wearables import Wearables
 
 BIN = observed.BIN_MIN
@@ -50,6 +58,18 @@ AWAKE_STAGES = {"AWAKE", "RESTLESS"}
 WITHIN = (15, 30, 60)                                 # agreement: share of nights within this many minutes
 EPISODE_MARGIN = BIN                                  # device use up to one slot before or after a waking counts
 MICRO_HOURS = (60, 7 * 60)                            # C4_F5 counts 01:00-06:59
+NIGHT_CORE = (0, 6 * 60)                              # the night a quiet window has to overlap (observed.quiet_window)
+NIGHT_OVERLAP_MIN = 60                                # a Fitbit sleep with less of it in NIGHT_CORE is no night
+
+
+class NotAgreed(Exception):
+    """The person has not agreed that their nights go into the comparison."""
+
+
+def is_night(night: dict[str, Any]) -> bool:
+    """At least NIGHT_OVERLAP_MIN of the sleep lies between 00:00 and 06:00."""
+    overlap = min(night["end_min"], NIGHT_CORE[1]) - max(night["start_min"], NIGHT_CORE[0])
+    return overlap >= NIGHT_OVERLAP_MIN
 
 
 # ---- one night ----
@@ -140,10 +160,15 @@ def _diff(a: float | None, b: float | None) -> float | None:
 
 
 def compare_night(night: dict[str, Any], slots_by_rule: dict[str, list[bool] | None],
-                  rec: dict[str, Any] | None, away: bool) -> dict[str, Any]:
-    """One row: the Fitbit's night, and per rule the quiet window and the slot agreement; the C4 values."""
+                  rec: dict[str, Any] | None, away: bool, network: str = "ok") -> dict[str, Any]:
+    """One row: the Fitbit's night, and per rule the quiet window and the slot agreement; the C4 values.
+    `network`: "ok", "missing" (no record of one of the two days) or "partial" (not recorded whole): the network
+    side and C4 only for "ok"."""
+    if network != "ok":
+        slots_by_rule = {k: None for k in slots_by_rule}
+        rec = None
     row: dict[str, Any] = {
-        "date": night["date"], "away": away,
+        "date": night["date"], "away": away, "outside_night": not is_night(night), "network_data": network,
         "fitbit_onset_min": night["start_min"], "fitbit_wake_min": night["end_min"],
         "fitbit_period_min": night.get("minutes_in_sleep_period") or round(night["end_min"] - night["start_min"]),
         "fitbit_asleep_min": night.get("minutes_asleep"), "fitbit_awake_min": night.get("minutes_awake"),
@@ -193,10 +218,21 @@ def _night_slots_by_date(records: list[tuple[date, dict[str, Any]]], rules: dict
     return out
 
 
+def network_data(rec_by_date: dict[date, dict[str, Any]], d: date) -> str:
+    """Whether the network saw the whole night that ends on `d` (both days recorded whole; see the docstring)."""
+    recs = [rec_by_date.get(d - timedelta(days=1)), rec_by_date.get(d)]
+    if any(r is None for r in recs):
+        return "missing"
+    return "ok" if all(recorded_all_day(r) for r in recs) else "partial"
+
+
 def compare(profile: Profile, settings: Settings, first: str | None = None, last: str | None = None,
             wear: Wearables | None = None) -> dict[str, Any]:
-    """{"rules", "nights": [row], "summary": {...}} for one person."""
+    """{"rules", "nights": [row], "summary": {...}} for one person. NotAgreed without the person's consent."""
     wear = wear or Wearables(settings.home_dir)
+    if not wear.agreed_to_research(profile.id):
+        raise NotAgreed(f"{profile.id} has not agreed that their Fitbit nights go into the comparison "
+                        "(My week: \"My Fitbit nights may be compared with the network for the bachelor thesis\").")
     nights = wear.nights(profile.id, first, last)
     records = list(DayStore(settings.cache_dir).days(profile.cache_name))
     rec_by_date = {d: r for d, r in records}
@@ -211,7 +247,8 @@ def compare(profile: Profile, settings: Settings, first: str | None = None, last
     for n in nights:
         d = date.fromisoformat(n["date"])
         rows.append(compare_night(n, {name: slots[name].get(d) for name in rules}, rec_by_date.get(d),
-                                  care_mod.day_type(None, away, n["date"]) == "away_period"))
+                                  care_mod.day_type(None, away, n["date"]) == "away_period",
+                                  network_data(rec_by_date, d)))
     return {"profile": profile.id,
             "rules": {k: {"rule": v["rule"], "applied": v.get("applied"), "cutoff": v["cutoff"]} for k, v in rules.items()},
             "nights": rows, "summary": summarize(rows, list(rules))}
@@ -266,8 +303,11 @@ def _spearman(pairs: list[tuple[float, float]]) -> float | None:
 
 
 def summarize(rows: list[dict[str, Any]], rules: list[str]) -> dict[str, Any]:
-    used = [r for r in rows if not r["away"]]
-    out: dict[str, Any] = {"nights_fitbit": len(rows), "nights_away": len(rows) - len(used)}
+    used = [r for r in rows if not r["away"] and not r["outside_night"]]
+    out: dict[str, Any] = {"nights_fitbit": len(rows), "nights_away": sum(1 for r in rows if r["away"]),
+                           "sleeps_outside_night": sum(1 for r in rows if r["outside_night"] and not r["away"]),
+                           "nights_partial": sum(1 for r in used if r["network_data"] == "partial"),
+                           "nights_missing": sum(1 for r in used if r["network_data"] == "missing")}
     for rule in rules:
         p = f"{rule}_"
         withnet = [r for r in used if r[p + "network"]]
@@ -321,13 +361,15 @@ def _pct(x: float | None) -> str:
 
 def report(res: dict[str, Any]) -> str:
     s = res["summary"]
-    lines = [f"Fitbit nights of {res['profile']}: {s['nights_fitbit']} ({s['nights_away']} in away periods, left out)",
+    lines = [f"Fitbit sleeps of {res['profile']}: {s['nights_fitbit']}. Left out: {s['nights_away']} in away periods, "
+             f"{s['sleeps_outside_night']} not a night (under {NIGHT_OVERLAP_MIN} min between 00:00 and 06:00), "
+             f"{s['nights_partial']} not recorded whole by the gateway, {s['nights_missing']} without network data.",
              "Differences: network minus Fitbit, in minutes (positive: the devices went quiet / came back later).", ""]
     for rule in ("portal", "packets"):
         r, info = s[rule], res["rules"][rule]
         name = ("the person's rule" if rule == "portal" else "packet rule") + f" (applied: {info['applied']}"
         name += f", cutoff {info['cutoff']})" if info["applied"] == "orgs" else ")"
-        lines.append(f"== Quiet window, {name}: {r['nights_with_network']} nights with network data, "
+        lines.append(f"== Quiet window, {name}: {r['nights_with_network']} nights recorded whole, "
                      f"{r['nights_without_quiet_window']} without a quiet window")
         for k, label in (("onset", "went quiet vs fell asleep"), ("wake", "came back vs woke up"),
                          ("duration", "length")):
@@ -366,7 +408,8 @@ def report(res: dict[str, Any]) -> str:
                      f"{_pm(r['portal_onset_diff_min'])} {_pm(r['portal_wake_diff_min'])}      "
                      f"{_hm(r['c4_onset_min'])}/{_hm(r['c4_wake_min'])}     "
                      + (f"{r.get('portal_waking_episodes_with_use', '–')}/{r.get('portal_waking_episodes', '–')}")
-                     + ("  away" if r["away"] else "") + ("" if r["portal_network"] else "  no network data"))
+                     + ("  away" if r["away"] else "") + ("  not a night" if r["outside_night"] else "")
+                     + {"ok": "", "missing": "  no network data", "partial": "  not recorded whole"}[r["network_data"]])
     return "\n".join(lines)
 
 
@@ -394,7 +437,11 @@ def main(argv: list[str] | None = None) -> int:
     if p is None:
         print(f"no profile {args.profile}", file=sys.stderr)
         return 1
-    res = compare(p, settings, args.first, args.last)
+    try:
+        res = compare(p, settings, args.first, args.last)
+    except NotAgreed as e:
+        print(e, file=sys.stderr)
+        return 1
     if not res["nights"]:
         print(f"{args.profile}: no Fitbit nights (connected? see python -m cmn_frontend.wearables status)")
         return 1

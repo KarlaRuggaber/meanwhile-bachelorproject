@@ -17,7 +17,8 @@ Flow:
 3. `sync` (hourly at :20, cmn-wearables.timer): per connected person, the main sleep of each night since the last
    run (the last RECHECK_DAYS nights again, since Fitbit computes the stages after the night), from the reconcile
    endpoint, which removes duplicates across sources and marks the main sleep. Naps are skipped.
-4. `disconnect`: revokes the token at Google and deletes everything stored for the person.
+4. `disconnect`: revokes the token at Google and deletes everything stored for the person; it reports whether
+   Google confirmed the revoke, so My week can ask the person to remove the app in their Google account.
 
 Storage in <home>/wearables/ (owner-only, never in git): state.json (consent and sync status per person),
 tokens.json, and <person>/<YYYY-MM-DD>.json per night. A night belongs to the date it ends on, as the portal's quiet
@@ -68,8 +69,13 @@ RECHECK_DAYS = 3           # nights fetched again on every run: their stages may
 PAGE_SIZE = 25             # the maximum for sleep
 STATE_MINUTES = 10         # a login must come back from Google within this time
 RETRIES = 3                # on 429 and 5xx, with exponential backoff; then the rest waits for the next run
-SHARE_KEYS = ("clinicians", "parents", "assistant")
-DEFAULT_SHARE = {"clinicians": True, "parents": False, "assistant": False}
+SHARE_KEYS = ("clinicians", "parents", "assistant", "research")
+# research: the nights may go into the comparison for the thesis (wearable_compare.py); off until the person ticks it
+DEFAULT_SHARE = {"clinicians": True, "parents": False, "assistant": False, "research": False}
+GOOGLE_CONNECTIONS_URL = "https://myaccount.google.com/connections"
+# 403 reasons that mean the person's own permission is missing: only then must the person connect again. Every
+# other 403 (API disabled for the project, quota, billing, an unknown reason) waits for the next run like a 5xx.
+PERSON_REASONS = {"ACCESS_TOKEN_SCOPE_INSUFFICIENT", "insufficientPermissions", "ACCOUNT_NOT_LINKED"}
 
 
 class WearableError(Exception):
@@ -299,6 +305,16 @@ def main_nights(points: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     return best
 
 
+def error_reasons(body: Any) -> set[str]:
+    """The machine-readable reasons of a Google error body: ErrorInfo details and the older errors[].reason."""
+    err = body.get("error") if isinstance(body, dict) else None
+    if not isinstance(err, dict):
+        return set()
+    out = {d.get("reason") for d in err.get("details") or [] if isinstance(d, dict)}
+    out |= {e.get("reason") for e in err.get("errors") or [] if isinstance(e, dict)}
+    return {r for r in out if isinstance(r, str) and r}
+
+
 # ---- who may see what ----
 
 def may_see(user: Any, share: dict[str, Any] | None) -> bool:
@@ -383,6 +399,11 @@ class Wearables:
                 "last_night": st.get("last_night"), "nights": st.get("nights", 0), "error": st.get("error"),
                 "share": clean_share(st.get("share")) if connected else dict(DEFAULT_SHARE)}
 
+    def agreed_to_research(self, pid: str) -> bool:
+        """The person ticked that their nights may go into the comparison for the thesis."""
+        st = self._profile_state(pid) or {}
+        return st.get("status") in ("connected", "reconnect") and clean_share(st.get("share"))["research"]
+
     def connected(self) -> list[str]:
         return sorted(pid for pid, st in (_read_json(self.state_path).get("profiles") or {}).items()
                       if st.get("status") == "connected")
@@ -444,21 +465,26 @@ class Wearables:
             raise WearableError("Your Fitbit is not linked to Google Health yet. Open the Google Health (Fitbit) app "
                                 "on your phone, sign in with this Google account, and connect again.")
         pid = pend["pid"]
-        self._store_tokens(pid, tok, now)
+        self._store_tokens(pid, tok, now, create=True)
         self._set_profile(pid, create=True, source=SOURCE, status="connected", connected_at=_iso(now),
                           connected_by=pend.get("username"), share=clean_share(pend.get("share")),
                           error=None, last_sync=None, last_night=None, nights=0)
         self.background(lambda: self._safe_sync(pid))
         return pid
 
-    def _store_tokens(self, pid: str, tok: dict[str, Any], now: datetime) -> None:
-        def f(d: dict[str, Any]) -> None:
+    def _store_tokens(self, pid: str, tok: dict[str, Any], now: datetime, create: bool = False) -> bool:
+        """Store the tokens; a renewal (not `create`) only while the person is still connected, checked under the
+        lock that disconnect deletes under, so a sync that renews meanwhile cannot write them back."""
+        def f(d: dict[str, Any]) -> bool:
+            if pid not in d and not create:
+                return False
             cur = d.get(pid) or {}
             d[pid] = {"refresh_token": tok.get("refresh_token") or cur.get("refresh_token"),
                       "access_token": tok["access_token"],
                       "expires_at": _iso(now + timedelta(seconds=int(tok.get("expires_in") or 3600))),
                       "scope": tok.get("scope") or cur.get("scope")}
-        self._update(f, self.tokens_path)
+            return True
+        return bool(self._update(f, self.tokens_path))
 
     def set_share(self, pid: str, share: dict[str, Any]) -> dict[str, Any]:
         st = self._profile_state(pid)
@@ -467,11 +493,14 @@ class Wearables:
         self._set_profile(pid, share=clean_share(share))
         return self.status(pid)
 
-    def disconnect(self, pid: str) -> bool:
-        """Revoke the access at Google (best effort) and delete everything stored for this person."""
+    def disconnect(self, pid: str) -> dict[str, Any]:
+        """Revoke the access at Google and delete everything stored for this person. {"deleted": anything was
+        stored, "revoked": True (Google confirmed), False (failed: the access may still be active in the person's
+        Google account) or None (no token was stored)}."""
         tok = _read_json(self.tokens_path).get(pid) or {}
+        revoked = None
         if tok.get("refresh_token") or tok.get("access_token"):
-            self._revoke(tok.get("refresh_token") or tok["access_token"])
+            revoked = self._revoke(tok.get("refresh_token") or tok["access_token"])
         with self._locked():            # one lock with the sync's writing of nights (sync)
             tokens = _read_json(self.tokens_path)
             had = tokens.pop(pid, None) is not None
@@ -484,13 +513,15 @@ class Wearables:
             if nd.is_dir():
                 shutil.rmtree(nd)
                 had = True
-        return had
+        return {"deleted": had, "revoked": revoked}
 
-    def _revoke(self, token: str) -> None:
+    def _revoke(self, token: str) -> bool:
+        """Whether Google confirmed the revoke. A failure does not stop the deletion of our copy."""
         try:
-            self.http("POST", REVOKE_URL, data={"token": token})
+            status, _ = self.http("POST", REVOKE_URL, data={"token": token})
         except WearableError:
-            pass       # deleting our copy matters more; the person can also remove the app in their Google account
+            return False
+        return status == 200
 
     # ---- tokens and requests ----
 
@@ -509,7 +540,8 @@ class Wearables:
                                   "for months). Please connect again.")
         if status != 200 or not body.get("access_token"):
             raise WearableError(f"Google did not renew the access ({body.get('error') or status}).")
-        self._store_tokens(pid, body, now)
+        if not self._store_tokens(pid, body, now):
+            raise WearableError("The Fitbit was disconnected meanwhile.")
         return body["access_token"]
 
     def _get(self, pid: str, url: str, now: datetime) -> dict[str, Any]:
@@ -523,7 +555,11 @@ class Wearables:
                 token, refreshed = self._access_token(pid, now, force=True), True
                 continue
             if status == 403:
-                raise ReconnectNeeded("Google refused access to the sleep data. Please connect again.")
+                reasons = error_reasons(body)
+                if reasons & PERSON_REASONS:
+                    raise ReconnectNeeded("Google refused access to the sleep data. Please connect again.")
+                raise WearableError(f"Google refused the request ({', '.join(sorted(reasons)) or 'no reason given'}),"
+                                    " probably a problem of the portal's Google project; the next run tries again.")
             if (status == 429 or status >= 500) and attempt < RETRIES:
                 self.sleep(2 ** attempt)
                 continue

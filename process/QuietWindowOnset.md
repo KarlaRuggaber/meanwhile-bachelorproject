@@ -1,7 +1,16 @@
 # Quiet window vs. falling asleep: options
 
-Status 18.12.2026: **open, for Thierry's review** (PR 82). Found by the Fitbit comparison
-(`cmn_frontend/wearable_compare.py`, [Wearables.md](Wearables.md) section 7). Nothing is changed in the code yet.
+Status 18.12.2026: **decided: option A** (Thierry on PR 82). Found by the Fitbit comparison
+(`cmn_frontend/wearable_compare.py`, [Wearables.md](Wearables.md) section 7). Not built yet.
+
+## Thierry's answers (PR 82, 18.12.)
+
+1. **Option A:** the quiet window stays as it is; the last use before the long quiet is added as a second time.
+2. Shown **in the quiet-window chart itself and in its tooltip**. The person and clinicians see it, parents not yet.
+3. The early wake times stay a **known limit**.
+4. **Yes**, aggregated results from his Fitbit may be in this repository and in the thesis report, no single nights.
+   They are recomputed first, after the two fixes of the comparison (complete nights only, night sleeps only) and
+   once he has ticked the research box in My week; only the new numbers go into the report.
 
 ## The problem in one sentence
 
@@ -88,7 +97,7 @@ the morning after which the person slept on (an alarm or a quick check). Allowin
 phone check (Ben's office days), there is no traffic afterwards, so the quiet window would then run until 14:00.
 To be noted as a known limit.
 
-## Questions for Thierry
+## Questions for Thierry (answered above)
 
 1. A, B or C?
 2. If A: where should the second time show up? Only in the tooltip of the quiet-window chart, or also as its own

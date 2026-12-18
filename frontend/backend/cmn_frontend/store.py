@@ -32,6 +32,17 @@ def code_version(app_dir: Path) -> str:
     return h.hexdigest()[:12]
 
 
+DAY_PARTITIONS = 24 * 12            # the gateway writes a partition every 5 minutes, also while a person's devices are quiet
+RECORDED_SHARE = 0.9                # at most about 2.4 h of a day missing
+
+
+def recorded_all_day(rec: dict[str, Any]) -> bool:
+    """The gateway recorded (nearly) the whole day: by its partitions, not by the person's packets, so a phone in
+    airplane mode at night does not make a day partial (review of PR 74)."""
+    n = rec.get("n_partitions")
+    return isinstance(n, int) and n >= RECORDED_SHARE * DAY_PARTITIONS
+
+
 class DayStore:
     def __init__(self, cache_dir: Path):
         self.cache_dir = Path(cache_dir)

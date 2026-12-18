@@ -51,6 +51,9 @@ class FakeGoogle:
         self.refresh_error: str | None = None
         self.api_status: list[int] = []        # statuses to answer before a 200 on the data endpoint
         self.revoked: list[str] = []
+        self.revoke_status = 200
+        self.api_body: dict = {"error": {"message": "slow down"}}
+        self.on_refresh = None                 # called while Google "renews" a token (to interleave a disconnect)
         self.page = 2
 
     def __call__(self, method, url, *, headers=None, data=None, timeout=30):
@@ -59,18 +62,20 @@ class FakeGoogle:
             if data["grant_type"] == "authorization_code":
                 return 200, {"access_token": "at-1", "refresh_token": "rt-1", "expires_in": 3599,
                              "scope": self.scope}
+            if self.on_refresh:
+                self.on_refresh()
             if self.refresh_error:
                 return 400, {"error": self.refresh_error}
             return 200, {"access_token": "at-2", "expires_in": 3599, "scope": self.scope}
         if url == W.REVOKE_URL:
             self.revoked.append(data["token"])
-            return 200, {}
+            return self.revoke_status, {}
         if url.endswith("/users/me/identity"):
             return (200, {"healthUserId": "x"}) if self.linked else (400, {"error": {"status": "FAILED_PRECONDITION",
                                                                                      "details": [{"reason": "ACCOUNT_NOT_LINKED"}]}})
         if ":reconcile" in url:
             if self.api_status:
-                return self.api_status.pop(0), {"error": {"message": "slow down"}}
+                return self.api_status.pop(0), self.api_body
             q = parse_qs(urlparse(url).query)
             i = int(q.get("pageToken", ["0"])[0])
             chunk = self.points[i:i + self.page]
@@ -141,7 +146,7 @@ def test_connect_stores_tokens_owner_only_and_records_the_consent(tmp_path):
     assert q["scope"] == [W.SCOPE_SLEEP] and q["access_type"] == ["offline"] and q["prompt"] == ["consent"]
     assert pid == "thierry"
     st = w.status("thierry")
-    assert st["connected"] and st["share"] == {"clinicians": True, "parents": True, "assistant": False}
+    assert st["connected"] and st["share"] == {"clinicians": True, "parents": True, "assistant": False, "research": False}
     assert json.loads(w.tokens_path.read_text())["thierry"]["refresh_token"] == "rt-1"
     assert stat.S_IMODE(w.tokens_path.stat().st_mode) == 0o600
     assert stat.S_IMODE(w.dir.stat().st_mode) == 0o700
@@ -268,6 +273,57 @@ def test_disconnect_revokes_and_deletes_everything(tmp_path):
     assert not w.status("thierry")["connected"] and w.sync("thierry", now=NOW)["written"] == 0
 
 
+def forbidden(reason):
+    return {"error": {"code": 403, "status": "PERMISSION_DENIED", "message": "no",
+                      "details": [{"@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": reason}]}}
+
+
+def test_a_403_of_the_project_waits_for_the_next_run_and_only_the_persons_own_asks_to_reconnect(tmp_path):
+    g = FakeGoogle([point("2026-12-17", "2026-12-16T23:00:00Z", "2026-12-17T06:00:00Z")])
+    w = service(tmp_path, g)
+    connect(w)
+    for reason in ("SERVICE_DISABLED", "RATE_LIMIT_EXCEEDED", None):
+        g.api_status, g.api_body = [403], (forbidden(reason) if reason else {"error": {"message": "no"}})
+        with pytest.raises(W.WearableError, match="next run") as e:
+            w.sync("thierry", now=NOW)
+        assert not isinstance(e.value, W.ReconnectNeeded)
+        assert w.status("thierry")["status"] == "connected" and "thierry" in w.connected()
+    assert w.sync("thierry", now=NOW)["written"] == 1                  # the next run goes through
+    g.api_status, g.api_body = [403], forbidden("ACCESS_TOKEN_SCOPE_INSUFFICIENT")
+    with pytest.raises(W.ReconnectNeeded):
+        w.sync("thierry", now=NOW)
+    assert w.status("thierry")["status"] == "reconnect"
+
+
+def test_a_disconnect_while_a_sync_renews_the_token_leaves_no_token_behind(tmp_path):
+    g = FakeGoogle([point("2026-12-17", "2026-12-16T23:00:00Z", "2026-12-17T06:00:00Z")])
+    w = service(tmp_path, g)
+    connect(w)
+    g.on_refresh = lambda: (setattr(g, "on_refresh", None), w.disconnect("thierry"))
+    with pytest.raises(W.WearableError):
+        w.sync("thierry", now=NOW.replace(hour=10))                    # the access token expired: renewed
+    assert "thierry" not in json.loads(w.tokens_path.read_text())
+    assert not w.night_dir("thierry").exists()
+
+
+def test_disconnect_says_whether_google_confirmed_the_revoke(tmp_path):
+    g = FakeGoogle()
+    w = service(tmp_path, g)
+    connect(w)
+    g.revoke_status = 503
+    assert w.disconnect("thierry") == {"deleted": True, "revoked": False}
+    assert "thierry" not in json.loads(w.tokens_path.read_text())      # our copy is deleted anyway
+    assert w.disconnect("thierry") == {"deleted": False, "revoked": None}
+
+
+def test_the_research_comparison_needs_its_own_tick(tmp_path):
+    w = service(tmp_path, FakeGoogle())
+    connect(w, share={"clinicians": True})
+    assert not w.agreed_to_research("thierry") and w.status("thierry")["share"]["research"] is False
+    w.set_share("thierry", {"clinicians": True, "research": True})
+    assert w.agreed_to_research("thierry")
+
+
 # ---- API ----
 
 @pytest.fixture
@@ -324,19 +380,27 @@ def test_api_nights_only_for_whom_the_person_allowed(portal):
     assert me.get("/api/profiles/thierry/wearables/nights").json()["nights"][0]["date"] == "2026-12-17"
     assert doc.get("/api/profiles/thierry/wearables/nights").status_code == 200
     assert mum.get("/api/profiles/thierry/wearables/nights").status_code == 403
-    assert mum.get("/api/wearables").json()["profiles"]["thierry"]["connected"]      # the status only
+    for st in (mum.get("/api/wearables").json()["profiles"]["thierry"],
+               mum.get("/api/profiles/thierry/wearables").json()):
+        assert st["connected"] and not {"share", "last_night", "nights", "error", "connected_at"} & set(st)
+    st = doc.get("/api/profiles/thierry/wearables").json()             # allowed: the details, not the choices
+    assert st["last_night"] == "2026-12-17" and "share" not in st
     assert me.put("/api/profiles/thierry/wearables/share", json={"clinicians": False}).json()["share"]["clinicians"] is False
     assert doc.get("/api/profiles/thierry/wearables/nights").status_code == 403
     assert doc.put("/api/profiles/thierry/wearables/share", json={"clinicians": True}).status_code == 403
     assert doc.delete("/api/profiles/thierry/wearables").status_code == 403
-    assert me.delete("/api/profiles/thierry/wearables").json()["connected"] is False
+    assert "last_night" not in doc.get("/api/profiles/thierry/wearables").json()     # no longer allowed
+    out = me.delete("/api/profiles/thierry/wearables").json()
+    assert out["connected"] is False and out["revoked"] is True and out["google_connections_url"]
     assert g.revoked == ["rt-1"]
 
 
 def test_api_deleting_the_profile_deletes_the_wearable_data(portal):
     client, w, g = portal
     connect(w)
-    assert client("doc").delete("/api/profiles/thierry").json()["ok"]
+    g.revoke_status = 500
+    out = client("doc").delete("/api/profiles/thierry").json()
+    assert out["ok"] and out["wearable_revoked"] is False
     assert not w.status("thierry")["connected"] and not w.night_dir("thierry").exists()
 
 

@@ -83,8 +83,13 @@ export function ProfileSettings({ onChanged, onClose }: Props) {
   };
 
   const remove = async (p: Profile) => {
-    if (!window.confirm(`Delete the profile ${p.name}? Its computed data stays on disk.`)) return;
-    await api.deleteProfile(p.id);
+    if (!window.confirm(`Delete the profile ${p.name}? Its computed data stays on disk. A connected Fitbit is `
+      + `disconnected: its access is removed at Google and all its Fitbit nights are deleted. Only ${p.name} can `
+      + "connect it again.")) return;
+    const out = await api.deleteProfile(p.id);
+    if (out.wearable_revoked === false) setMsg({ kind: "error", text: `${p.name}'s Fitbit nights were deleted, but `
+      + "Google did not confirm that the access was removed. Please ask them to remove \"Meanwhile research "
+      + "prototype\" in their Google account (myaccount.google.com/connections)." });
     await load();
     onChanged();
   };
@@ -118,7 +123,7 @@ export function ProfileSettings({ onChanged, onClose }: Props) {
                   {wear && (wear.available || wear.profiles[p.id]?.connected) && !p.persona && (
                     <div className="muted small" title="The person connects a Fitbit in My week and chooses who may see its sleep data.">
                       {wearableLine(wear.profiles[p.id])}
-                      {wear.profiles[p.id]?.connected && !wear.profiles[p.id].share.clinicians && " (not shared with clinicians)"}
+                      {wear.profiles[p.id]?.connected && !("last_sync" in wear.profiles[p.id]) && " (sleep not shared with you)"}
                     </div>
                   )}
                 </div>

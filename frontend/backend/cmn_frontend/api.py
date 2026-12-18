@@ -36,7 +36,7 @@ from .groundtruth import blocks_on_day, day_summary, load_devices, load_plan, ph
 from .personas import PHASE_LABEL, persona_meta
 from .profiles import Device, Profile, ProfileStore, attention_summary, carry_in_use, in_use_rule, resolve_devices
 from .settings import PRODUCT_NAME, Settings, load_settings
-from .store import DayStore
+from .store import DAY_PARTITIONS, RECORDED_SHARE, DayStore, recorded_all_day  # noqa: F401 (also used by tests)
 
 DEFAULT_BASELINE_DAYS = 14
 
@@ -127,17 +127,6 @@ def profile_meta(p: Profile) -> dict[str, Any]:
 # first day, today so far, an outage), as their band comes from whole days (fasl_config_people.json's F1 band fired
 # mostly on such days; review of PR 76). The value is still shown; only its μ is left out (0).
 PARTIAL_DAY_UNSCORED = ("F1_DistinctSocial",)
-DAY_PARTITIONS = 24 * 12            # the gateway writes a partition every 5 minutes, also while a person's devices are quiet
-RECORDED_SHARE = 0.9                # at most about 2.4 h of a day missing
-
-
-def recorded_all_day(rec: dict[str, Any]) -> bool:
-    """The gateway recorded (nearly) the whole day: by its partitions, not by the person's packets, so a phone in
-    airplane mode at night does not make a day partial (review of PR 74)."""
-    n = rec.get("n_partitions")
-    return isinstance(n, int) and n >= RECORDED_SHARE * DAY_PARTITIONS
-
-
 def _scored_metrics(rec: dict[str, Any], scripted: bool) -> dict[str, Any]:
     if scripted or recorded_all_day(rec):
         return rec["metrics"]
@@ -633,6 +622,7 @@ class WearableShareBody(BaseModel):
     clinicians: bool = True
     parents: bool = False
     assistant: bool = False
+    research: bool = False          # the nights may go into the comparison for the thesis (wearable_compare.py)
 
 
 class AssistantCheckBody(BaseModel):
@@ -1234,10 +1224,10 @@ def create_app(settings: Settings | None = None, llm_client: Any = None,
         return _save(body, pid, old)
 
     @app.delete("/api/profiles/{pid}")
-    def delete_profile(pid: str, user: auth.User = Depends(multi_user)) -> dict[str, bool]:
+    def delete_profile(pid: str, user: auth.User = Depends(multi_user)) -> dict[str, Any]:
         profile_for(user, pid)
-        wear.disconnect(pid)          # a connected wearable: revoked at Google, its nights deleted
-        return {"ok": profiles.delete(pid)}
+        gone = wear.disconnect(pid)   # a connected wearable: revoked at Google, its nights deleted
+        return {"ok": profiles.delete(pid), "wearable_revoked": gone["revoked"]}
 
     # ---- wearables (wearables.py, process/Wearables.md) ----
 
@@ -1248,16 +1238,27 @@ def create_app(settings: Settings | None = None, llm_client: Any = None,
             raise HTTPException(403, "Only the person can connect a wearable and choose who sees it, in My week.")
         return p
 
+    def wearable_status_for(user: auth.User, p: Profile) -> dict[str, Any]:
+        """The person sees everything. Whom the person allowed to see the nights (wearables.may_see) also sees
+        when it was connected, the last night and errors; everybody else only whether a Fitbit is connected.
+        The sharing choices are the person's alone."""
+        st = wear.status(p.id, persona=bool(p.persona))
+        if user.role == "single":
+            return st
+        base = {k: st[k] for k in ("available", "reason", "connected", "status")}
+        if st["connected"] and wearables_mod.may_see(user, st["share"]):
+            base.update({k: st[k] for k in ("source", "connected_at", "last_sync", "last_night", "nights", "error")})
+        return base
+
     @app.get("/api/wearables")
     def wearables_overview(user: auth.User = Depends(multi_user)) -> dict[str, Any]:
-        """Settings → People: whether each person connected a Fitbit (the status only, no sleep data)."""
+        """Settings → People: whether each person connected a Fitbit (no sleep data; details as allowed)."""
         return {"available": wear.config.configured,
-                "profiles": {p.id: wear.status(p.id, persona=bool(p.persona)) for p in visible(user)}}
+                "profiles": {p.id: wearable_status_for(user, p) for p in visible(user)}}
 
     @app.get("/api/profiles/{pid}/wearables")
     def wearable_status(pid: str, user: auth.User = Depends(current_user)) -> dict[str, Any]:
-        p = profile_for(user, pid)
-        return wear.status(pid, persona=bool(p.persona))
+        return wearable_status_for(user, profile_for(user, pid))
 
     @app.post("/api/profiles/{pid}/wearables/google/start")
     def wearable_start(pid: str, body: WearableShareBody, response: Response,
@@ -1301,8 +1302,9 @@ def create_app(settings: Settings | None = None, llm_client: Any = None,
     @app.delete("/api/profiles/{pid}/wearables")
     def wearable_disconnect(pid: str, user: auth.User = Depends(current_user)) -> dict[str, Any]:
         p = own_profile(user, pid)
-        wear.disconnect(pid)
-        return wear.status(pid, persona=bool(p.persona))
+        gone = wear.disconnect(pid)
+        return {**wear.status(pid, persona=bool(p.persona)), "revoked": gone["revoked"],
+                "google_connections_url": wearables_mod.GOOGLE_CONNECTIONS_URL}
 
     @app.get("/api/profiles/{pid}/wearables/nights")
     def wearable_nights(pid: str, first: str | None = None, last: str | None = None,

@@ -437,15 +437,21 @@ async function transcribe(audio: Blob): Promise<Transcript> {
   return r.json() as Promise<Transcript>;
 }
 
-/** Who besides the person may see their wearable's nights (backend wearables.py). */
-export interface WearableShare { clinicians: boolean; parents: boolean; assistant: boolean }
+/** Who besides the person may see their wearable's nights, and whether they go into the thesis comparison
+ *  (`research`, backend wearables.py and wearable_compare.py). */
+export interface WearableShare { clinicians: boolean; parents: boolean; assistant: boolean; research: boolean }
 /** A person's Fitbit connection (Google Health API). `status`: "off", "connected", or "reconnect" (Google no
  *  longer accepts it). `available`: false when the server has no Google client, or for scripted people. */
 export interface WearableStatus {
   available: boolean; reason: string; connected: boolean; status: "off" | "connected" | "reconnect";
-  source: string | null; connected_at: string | null; last_sync: string | null; last_night: string | null;
-  nights: number; error: string | null; share: WearableShare;
+  /** The details: for the person, and for whom the person allowed to see the nights; absent for everybody else. */
+  source?: string | null; connected_at?: string | null; last_sync?: string | null; last_night?: string | null;
+  nights?: number; error?: string | null;
+  /** The person's choices: for the person only. */
+  share?: WearableShare;
 }
+/** After disconnecting: `revoked` false when Google did not confirm (the access may still be active there). */
+export interface WearableDisconnected extends WearableStatus { revoked: boolean | null; google_connections_url: string }
 
 /** Extra fields of a saved profile: no data yet, and the devices the laptop night rule no longer applies to. */
 export type ProfileSaved = { pending: boolean; night_isolated_dropped?: string[] };
@@ -477,7 +483,7 @@ export const api = {
   connectWearable: (id: string, share: WearableShare) =>
     call<{ url: string }>("POST", `/api/profiles/${enc(id)}/wearables/google/start`, share),
   shareWearable: (id: string, share: WearableShare) => call<WearableStatus>("PUT", `/api/profiles/${enc(id)}/wearables/share`, share),
-  disconnectWearable: (id: string) => call<WearableStatus>("DELETE", `/api/profiles/${enc(id)}/wearables`),
+  disconnectWearable: (id: string) => call<WearableDisconnected>("DELETE", `/api/profiles/${enc(id)}/wearables`),
   timeline: (id: string, ref?: { reference?: ReferenceSource; age_band?: AgeBand }) =>
     get<Timeline>(`/api/profiles/${enc(id)}${ref ? "?" + new URLSearchParams(ref as Record<string, string>).toString() : ""}`),
   day: (id: string, day: string) => get<DayDetail>(`/api/profiles/${enc(id)}/days/${day}`),
@@ -495,5 +501,5 @@ export const api = {
   unmarkSeen: (id: string, flag: string) => call<{ seen: SeenMarks }>("DELETE", `/api/profiles/${enc(id)}/flags/${enc(flag)}/seen`),
   createProfile: (b: ProfileBody) => call<Profile & ProfileSaved>("POST", "/api/profiles", b),
   updateProfile: (id: string, b: ProfileBody) => call<Profile & ProfileSaved>("PUT", `/api/profiles/${enc(id)}`, b),
-  deleteProfile: (id: string) => call<{ ok: boolean }>("DELETE", `/api/profiles/${enc(id)}`),
+  deleteProfile: (id: string) => call<{ ok: boolean; wearable_revoked?: boolean | null }>("DELETE", `/api/profiles/${enc(id)}`),
 };

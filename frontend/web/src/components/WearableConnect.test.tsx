@@ -4,7 +4,7 @@ import { returnMessage, WearableConnect, wearableLine } from "./WearableConnect"
 
 const off: WearableStatus = {
   available: true, reason: "", connected: false, status: "off", source: null, connected_at: null, last_sync: null,
-  last_night: null, nights: 0, error: null, share: { clinicians: true, parents: false, assistant: false },
+  last_night: null, nights: 0, error: null, share: { clinicians: true, parents: false, assistant: false, research: false },
 };
 const on: WearableStatus = {
   ...off, connected: true, status: "connected", source: "google", connected_at: "2026-12-12T09:00:00Z",
@@ -14,6 +14,7 @@ const on: WearableStatus = {
 describe("WearableConnect", () => {
   let calls: { url: string; init?: RequestInit }[];
   let current: WearableStatus;
+  let revoked: boolean | null = true;
   const assign = vi.fn();
 
   const stub = () => {
@@ -24,12 +25,15 @@ describe("WearableConnect", () => {
         current = { ...current, share: JSON.parse(String(init.body)) };
         return new Response(JSON.stringify(current));
       }
-      if (init?.method === "DELETE") { current = { ...off }; return new Response(JSON.stringify(current)); }
+      if (init?.method === "DELETE") {
+        current = { ...off };
+        return new Response(JSON.stringify({ ...current, revoked, google_connections_url: "https://myaccount.google.com/connections" }));
+      }
       return new Response(JSON.stringify(current));
     }));
   };
   beforeEach(() => {
-    calls = []; assign.mockReset();
+    calls = []; assign.mockReset(); revoked = true;
     vi.stubGlobal("location", { ...window.location, assign });
   });
   afterEach(() => { vi.unstubAllGlobals(); });
@@ -47,10 +51,12 @@ describe("WearableConnect", () => {
     stub();
     render(<WearableConnect profileId="thierry" />);
     fireEvent.click(await screen.findByLabelText(/parents may see/));
+    expect((screen.getByLabelText(/compared with the network for the bachelor thesis/) as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(screen.getByLabelText(/compared with the network for the bachelor thesis/));
     fireEvent.click(screen.getByRole("button", { name: "Connect Fitbit" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("https://accounts.google.com/o/oauth2/v2/auth?x"));
     const start = calls.find((c) => c.url.endsWith("/google/start"))!;
-    expect(JSON.parse(String(start.init!.body))).toEqual({ clinicians: true, parents: true, assistant: false });
+    expect(JSON.parse(String(start.init!.body))).toEqual({ clinicians: true, parents: true, assistant: false, research: true });
   });
 
   it("changes who may see it and disconnects after a confirmation", async () => {
@@ -64,11 +70,21 @@ describe("WearableConnect", () => {
     fireEvent.click(screen.getByLabelText(/clinicians may see/));
     fireEvent.click(save);
     await screen.findByText("Saved.");
-    expect(current.share.clinicians).toBe(false);
+    expect(current.share?.clinicians).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Disconnect and delete" }));
     await screen.findByText(/Disconnected/);
     expect(calls.some((c) => c.init?.method === "DELETE")).toBe(true);
     expect(screen.getByRole("button", { name: "Connect Fitbit" })).toBeTruthy();
+  });
+
+  it("asks the person to remove the app at Google when the revoke was not confirmed", async () => {
+    current = { ...on };
+    revoked = false;
+    stub();
+    vi.stubGlobal("confirm", () => true);
+    render(<WearableConnect profileId="thierry" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Disconnect and delete" }));
+    expect(await screen.findByText(/did not confirm.*myaccount\.google\.com\/connections/)).toBeTruthy();
   });
 
   it("asks to connect again when Google no longer accepts the connection", async () => {
@@ -91,5 +107,7 @@ describe("wearable texts", () => {
     expect(wearableLine(undefined)).toBe("Fitbit: not connected");
     expect(wearableLine({ ...on, last_night: null, last_sync: null })).toBe("Fitbit: connected since 12/12, first nights are being fetched");
     expect(wearableLine({ ...on, status: "reconnect" })).toBe("Fitbit: needs to be connected again");
+    // a parent the person did not share with gets only whether it is connected
+    expect(wearableLine({ available: true, reason: "", connected: true, status: "connected" })).toBe("Fitbit: connected");
   });
 });
