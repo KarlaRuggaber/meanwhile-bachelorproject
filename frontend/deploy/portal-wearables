@@ -1,0 +1,10 @@
+#!/bin/bash
+# /usr/local/bin/portal-wearables: fetch the Fitbit nights (Google Health API) of every person who connected one.
+# Run by cmn-wearables.timer every hour at :20. What is fetched and stored: frontend/backend/cmn_frontend/wearables.py
+# and process/Wearables.md. The Google client is in /etc/default/cmn-wearables (root, 600), which the container reads
+# itself (docker-compose.yml, env_file), so the connect button in My week works too. After changing that file the
+# container must be recreated: sudo docker compose -f /opt/cmn-portal-v3/frontend/deploy/docker-compose.yml up -d
+# Arguments are passed on, e.g. `sudo portal-wearables --profile thierry --since 2026-11-01`.
+set -euo pipefail
+docker inspect -f '{{.State.Running}}' cmn-portal-v3 2>/dev/null | grep -q true || { echo "cmn-portal-v3 is not running"; exit 1; }
+exec docker exec cmn-portal-v3 timeout 5m python -m cmn_frontend.wearables sync "$@"

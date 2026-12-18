@@ -437,6 +437,16 @@ async function transcribe(audio: Blob): Promise<Transcript> {
   return r.json() as Promise<Transcript>;
 }
 
+/** Who besides the person may see their wearable's nights (backend wearables.py). */
+export interface WearableShare { clinicians: boolean; parents: boolean; assistant: boolean }
+/** A person's Fitbit connection (Google Health API). `status`: "off", "connected", or "reconnect" (Google no
+ *  longer accepts it). `available`: false when the server has no Google client, or for scripted people. */
+export interface WearableStatus {
+  available: boolean; reason: string; connected: boolean; status: "off" | "connected" | "reconnect";
+  source: string | null; connected_at: string | null; last_sync: string | null; last_night: string | null;
+  nights: number; error: string | null; share: WearableShare;
+}
+
 /** Extra fields of a saved profile: no data yet, and the devices the laptop night rule no longer applies to. */
 export type ProfileSaved = { pending: boolean; night_isolated_dropped?: string[] };
 
@@ -462,6 +472,12 @@ export const api = {
   markNotRelevant: (host: string) => call<{ sites: NotRelevantSite[] }>("POST", "/api/sites/not-relevant", { host }),
   unmarkNotRelevant: (host: string) => call<{ sites: NotRelevantSite[] }>("DELETE", `/api/sites/not-relevant/${enc(host)}`),
   profiles: () => get<ProfileListItem[]>("/api/profiles"),
+  wearables: () => get<{ available: boolean; profiles: Record<string, WearableStatus> }>("/api/wearables"),
+  wearable: (id: string) => get<WearableStatus>(`/api/profiles/${enc(id)}/wearables`),
+  connectWearable: (id: string, share: WearableShare) =>
+    call<{ url: string }>("POST", `/api/profiles/${enc(id)}/wearables/google/start`, share),
+  shareWearable: (id: string, share: WearableShare) => call<WearableStatus>("PUT", `/api/profiles/${enc(id)}/wearables/share`, share),
+  disconnectWearable: (id: string) => call<WearableStatus>("DELETE", `/api/profiles/${enc(id)}/wearables`),
   timeline: (id: string, ref?: { reference?: ReferenceSource; age_band?: AgeBand }) =>
     get<Timeline>(`/api/profiles/${enc(id)}${ref ? "?" + new URLSearchParams(ref as Record<string, string>).toString() : ""}`),
   day: (id: string, day: string) => get<DayDetail>(`/api/profiles/${enc(id)}/days/${day}`),

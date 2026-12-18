@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, type AwayPeriod, type Care, type Routine } from "../api";
 import { AwayEditor, defaultRoutine, RoutineForm } from "./RoutineForm";
+import { WearableConnect } from "./WearableConnect";
 import { RoutineSuggestions } from "./RoutineSuggestions";
 import { Icon } from "./Icon";
 
@@ -88,8 +89,10 @@ export function Onboarding({ profileId, name, care, assistant, onDone, onSkip }:
 }
 
 /** The patient's own page to change their week, devices and away periods at any time. */
-export function MyWeek({ profileId, care, assistant, onSaved, onClose }: {
+export function MyWeek({ profileId, care, assistant, onSaved, onClose, wearableMessage }: {
   profileId: string; care: Care | undefined; assistant: boolean; onSaved: (c: Care) => void; onClose: () => void;
+  /** after coming back from Google's login (WearableConnect.returnMessage) */
+  wearableMessage?: { kind: "ok" | "error"; text: string } | null;
 }) {
   const [routine, setRoutine] = useState<Routine>(care?.routine ?? defaultRoutine());
   const [away, setAway] = useState<AwayPeriod[]>(care?.away_periods ?? []);
@@ -121,6 +124,7 @@ export function MyWeek({ profileId, care, assistant, onSaved, onClose }: {
       <RoutineForm profileId={profileId} value={routine} onChange={setRoutine} person assistant={assistant} />
       <AwayEditor value={away} onChange={setAway} person />
       <div className="row-actions"><button className="btn btn-primary" onClick={save}>Save</button></div>
+      <WearableConnect profileId={profileId} initialMessage={wearableMessage} />
     </section>
   );
 }
