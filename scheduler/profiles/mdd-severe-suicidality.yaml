@@ -1,6 +1,6 @@
 # Machine-readable §9 of profiles/tier2-clinical/mdd-severe-suicidality.md (format: scheduler/README.md §2).
-# A patch on student.yaml; the same file is the baseline for --baseline-days. Sensitive profile: review
-# with Lukasz before use (profile header). Defaults for the constructs §9 leaves open: README §8 (23.10).
+# A patch on student.yaml; the same file is the baseline for --baseline-days. Sensitive profile
+# (see the profile header). Defaults for the constructs §9 leaves open: README §8 (23.10).
 profile: mdd-severe-suicidality
 source: profiles/tier2-clinical/mdd-severe-suicidality.md
 tier: 2

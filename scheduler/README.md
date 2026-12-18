@@ -326,7 +326,7 @@ The executors wait until each plan's first block. `systemctl status 'traffic-exe
 | `tier0-healthy/student` | ✓ | §7 S1–S5 |
 | `tier0-healthy/9to5-worker` | ✓ | §7 W1–W2 |
 | `tier2-clinical/insomnia-moderate` | ✓ | §7 I1–I5; `daytime_fatigue` (off in the profile) not scripted |
-| `tier2-clinical/mdd-severe-suicidality` | ✓ | defaults of §8 (23.10). Sensitive: review with Lukasz before use (profile header) |
+| `tier2-clinical/mdd-severe-suicidality` | ✓ | defaults of §8 (23.10). Sensitive (profile header) |
 | `tier2-clinical/social-anxiety-moderate` | ✓ | defaults of §8 (23.10) |
 
 The synthesizer is done (PR #10). A first real library (3 run days) and a leave-one-day-out validation of 28.10 are in its README §8.

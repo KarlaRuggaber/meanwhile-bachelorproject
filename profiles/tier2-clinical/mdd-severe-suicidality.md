@@ -1,11 +1,11 @@
 # Profile: MDD severe + suicidality overlay
 
 **Tier:** 2
-**Status:** draft
+**Status:** reviewed by Lukasz Smigielski
 **Baseline reference:** `tier0-healthy/student.md`
 **Suicidality overlay:** present (see section 8 suicidality note and mapping file §5)
 
-> **Sensitive profile.** This is the most clinically sensitive profile in the project (mapping file §5). Handle it with extra care in any shared or reviewed material, and get it reviewed by Lukasz before use.
+> **Sensitive profile.** This is the most clinically sensitive profile in the project (mapping file §5). Handle it with extra care in any shared or reviewed material.
 
 ## 1. Identity
 The `tier0-healthy/student` baseline, now in a severe major depressive episode with active suicidal ideation (no modeled plan or attempt).
