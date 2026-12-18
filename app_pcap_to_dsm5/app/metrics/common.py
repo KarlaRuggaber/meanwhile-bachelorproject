@@ -975,7 +975,8 @@ def find_night_idle_gap(df: pd.DataFrame, min_gap_min: int = 30, day=None,
     points = pd.concat([ts[(ts >= start) & (ts < end)], ts[ts >= end].iloc[:1]])
     if points.empty:
         return None, None, None
-    ns = points.astype("int64").to_numpy()
+    # in nanoseconds whatever the unit of the column: the ingest's Parquet files hold microseconds
+    ns = points.astype("datetime64[ns]").astype("int64").to_numpy()
     onsets = np.concatenate(([pd.Timestamp(start).value], ns[:-1]))
     gaps = (ns - onsets) / 1e9 / 60.0
     ok = (gaps >= float(min_gap_min)) & (ns > (day + pd.Timedelta(hours=NIGHT_CORE[0])).value)

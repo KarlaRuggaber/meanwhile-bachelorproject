@@ -103,7 +103,7 @@ def _use_file(tmp_path, day, hhmm, minutes):
     for m in range(minutes):
         rows += [r for i in range(len(SITES)) for r in _pkt(t0 + timedelta(minutes=m, seconds=5 * i), f"9.9.9.{i + 1}")]
     p = tmp_path / f"gw_test_real__{day:%Y%m%d}_{hhmm}.parquet"
-    pd.DataFrame(rows).to_parquet(p, index=False)
+    pd.DataFrame(rows).to_parquet(p, index=False, coerce_timestamps="us")   # as the ingest writes them
     return p
 
 
