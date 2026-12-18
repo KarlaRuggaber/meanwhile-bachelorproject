@@ -18,17 +18,28 @@ import hashlib
 import logging
 import sys
 import time
+from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any
 
 from . import daily, sites
 from .groundtruth import load_devices
 from .partitions import day_signature, list_datasets, partition_start, partitions_by_day
 from .settings import Settings, load_settings
-from .store import DayStore, code_version, history_frame
+from .store import DayStore, code_version, history_frame, recorded_slots
 
 log = logging.getLogger("cmn_frontend.export")
+
+
+def gateway_slots(processed_dir: Path) -> dict[date, str]:
+    """Per day, the 5-minute slots the gateway recorded: a partition of anybody (store.recorded_slots)."""
+    starts: dict[date, list[datetime]] = defaultdict(list)
+    for ds in list_datasets(processed_dir):
+        for day, files in partitions_by_day(processed_dir, ds).items():
+            starts[day] += [t for t in (partition_start(p) for p in files) if t is not None]
+    return {day: recorded_slots(ts) for day, ts in starts.items()}
 
 
 def names_signature(devices: dict[str, str]) -> str:
@@ -77,6 +88,7 @@ def export_dataset(dataset: str, settings: Settings, code: daily.MetricCode | No
     first_table_day = min(table) if table else None
 
     by_day = partitions_by_day(settings.processed_dir, dataset)
+    gateway = gateway_slots(settings.processed_dir)
     stats = {"computed": 0, "imported": 0, "cached": 0, "skipped": 0}
     history: list[dict] = []
     dirty = force
@@ -102,8 +114,15 @@ def export_dataset(dataset: str, settings: Settings, code: daily.MetricCode | No
                 and (source == "computed" or cached.get("table_signature") == table_sig))
         same_kinds = bool(cached) and cached.get("site_kinds") == (None if kinds is None else sites.kinds_of(
             ((cached.get("activity") or {}).get("sites") or {}), kinds))
+        slots = {"recorded_slots": gateway.get(day) or recorded_slots(partition_start(p) for p in files),
+                 "own_slots": recorded_slots(partition_start(p) for p in files)}
         if same and same_kinds:
             stats["cached"] += 1
+            # added to records from before, and updated when other people's partitions of the day came later:
+            # nothing is recomputed
+            if any(cached.get(k) != v for k, v in slots.items()):
+                cached.update(slots)
+                store.save(name, day, cached)
             history.append(cached)
             continue
         # Only the kinds changed (the hourly classifier answered): this day is computed again, the later ones stay.
@@ -138,6 +157,7 @@ def export_dataset(dataset: str, settings: Settings, code: daily.MetricCode | No
                                                                      kinds),
             "computed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "n_partitions": len(files),
+            **slots,
             "last_partition_start": last_start.isoformat() if last_start else None,
             "seconds": round(time.monotonic() - t0, 1),
         })

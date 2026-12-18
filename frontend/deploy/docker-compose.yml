@@ -27,6 +27,9 @@ services:
     env_file:
       - path: /etc/default/cmn-notify
         required: false
+      # Google client for the Fitbit connection (wearables.env.example); optional: without it none is offered
+      - path: /etc/default/cmn-wearables
+        required: false
     environment:
       CMN_DATA: /data
       CMN_PROCESSED: /data/processed_parquet

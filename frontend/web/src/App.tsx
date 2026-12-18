@@ -8,6 +8,7 @@ import { UnscoredMetrics } from "./components/UnscoredMetrics";
 import { Assistant, resetConversations, type AskRequest } from "./components/Assistant";
 import { CarePlan } from "./components/CarePlan";
 import { MyWeek, Onboarding } from "./components/Onboarding";
+import { returnMessage } from "./components/WearableConnect";
 import { AboutData } from "./components/AboutData";
 import { DataLabel } from "./components/DataLabel";
 import { AssistantSettings } from "./components/AssistantSettings";
@@ -112,12 +113,17 @@ function Portal({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const [rolling, setRolling] = useState(false);   // optional extra view; mixes phases
   const [tab, setTab] = useState<Tab>(init.tab && tabAllowed(init.tab, multi) ? init.tab : "overview");
   const [askReq, setAskReq] = useState<AskRequest | null>(null);
-  const [myWeek, setMyWeek] = useState(false);                       // the person's "My week" page (account menu)
+  // back from Google's Fitbit login (?wearables=…): open My week with the message, once
+  const [wearableMsg] = useState(() => returnMessage(window.location.search));
+  const [myWeek, setMyWeek] = useState(() => wearableMsg !== null);  // the person's "My week" page (account menu)
   const clearAsk = useCallback(() => setAskReq(null), []);
   const [assistantOn, setAssistantOn] = useState(false);
   const [skipOnboarding, setSkipOnboarding] = useState(() => {
     try { return window.sessionStorage.getItem("cmn.skipOnboarding") === "1"; } catch { return false; }
   });
+  useEffect(() => {      // the message is shown once: a reload must not show it again
+    if (wearableMsg) window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+  }, [wearableMsg]);
   useEffect(() => { api.assistant().then((a) => setAssistantOn(a.enabled)).catch(() => setAssistantOn(false)); }, []);
   // A local model reads the page's data once in the background as soon as the page is open, so the
   // first question does not wait minutes (the server does nothing for Claude or if already warm).
@@ -354,7 +360,8 @@ function Portal({ me, onLogout }: { me: Me; onLogout: () => void }) {
                 <>
                   {/* My week (account menu) and About the data open at any time; onboarding only replaces Overview / Timeline */}
                   {myWeek ? (
-                    <MyWeek profileId={tl.profile.id} care={tl.care} assistant={assistantOn} onSaved={onCareSaved} onClose={() => setMyWeek(false)} />
+                    <MyWeek profileId={tl.profile.id} care={tl.care} assistant={assistantOn} onSaved={onCareSaved} onClose={() => setMyWeek(false)}
+                      wearableMessage={wearableMsg} />
                   ) : tab === "about" ? (
                     <DataLabel tl={tl} />
                   ) : !tl.care?.routine && !skipOnboarding ? (

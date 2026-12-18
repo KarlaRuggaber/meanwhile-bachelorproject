@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, type DeviceRef, type Profile, type ProfileBody, type Source, type SourceDevice } from "../api";
+import { api, type DeviceRef, type Profile, type ProfileBody, type Source, type SourceDevice, type WearableStatus } from "../api";
 import { fmtNum } from "../lib/format";
+import { wearableLine } from "./WearableConnect";
 
 type Props = { onChanged: (id?: string) => void; onClose: () => void };
 
@@ -30,11 +31,14 @@ export function ProfileSettings({ onChanged, onClose }: Props) {
   const [devices, setDevices] = useState<SourceDevice[] | null>(null);
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [onlyFree, setOnlyFree] = useState(false);
+  // Fitbit per person: the status only; the person connects it and chooses who sees it (My week)
+  const [wear, setWear] = useState<{ available: boolean; profiles: Record<string, WearableStatus> } | null>(null);
 
   const load = async () => {
     const [list, srcs] = await Promise.all([api.profiles(), api.sources()]);
     setSources(srcs);
     setProfiles(list.map((p) => p.config));
+    api.wearables().then(setWear).catch(() => setWear(null));
   };
   useEffect(() => { load().catch((e) => setMsg({ kind: "error", text: String(e.message ?? e) })); }, []);
 
@@ -79,8 +83,13 @@ export function ProfileSettings({ onChanged, onClose }: Props) {
   };
 
   const remove = async (p: Profile) => {
-    if (!window.confirm(`Delete the profile ${p.name}? Its computed data stays on disk.`)) return;
-    await api.deleteProfile(p.id);
+    if (!window.confirm(`Delete the profile ${p.name}? Its computed data stays on disk. A connected Fitbit is `
+      + `disconnected: its access is removed at Google and all its Fitbit nights are deleted. Only ${p.name} can `
+      + "connect it again.")) return;
+    const out = await api.deleteProfile(p.id);
+    if (out.wearable_revoked === false) setMsg({ kind: "error", text: `${p.name}'s Fitbit nights were deleted, but `
+      + "Google did not confirm that the access was removed. Please ask them to remove \"Meanwhile research "
+      + "prototype\" in their Google account (myaccount.google.com/connections)." });
     await load();
     onChanged();
   };
@@ -111,6 +120,12 @@ export function ProfileSettings({ onChanged, onClose }: Props) {
                   <div className="muted small">
                     <code>{p.source}</code>, {p.all_devices ? "all devices of the source" : `${p.devices.length} device${p.devices.length === 1 ? "" : "s"}: ${p.devices.map((d) => d.label || d.ip).join(", ")}`}
                   </div>
+                  {wear && (wear.available || wear.profiles[p.id]?.connected) && !p.persona && (
+                    <div className="muted small" title="The person connects a Fitbit in My week and chooses who may see its sleep data.">
+                      {wearableLine(wear.profiles[p.id])}
+                      {wear.profiles[p.id]?.connected && !("last_sync" in wear.profiles[p.id]) && " (sleep not shared with you)"}
+                    </div>
+                  )}
                 </div>
                 <div className="row-actions">
                   <button className="btn" onClick={() => startEdit(p)}>Edit</button>

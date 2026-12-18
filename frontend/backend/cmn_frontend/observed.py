@@ -285,6 +285,26 @@ def _orgs_active(a: dict[str, Any] | None, cutoff: int, hostless: int = 0,
     return [x or h >= hostless for x, h in zip(act, a.get("orgs_hostless") or [0] * BINS_PER_DAY)]
 
 
+def day_actives(activity: list[dict[str, Any] | None], active_orgs: int = 0, orgs_version: str | None = None,
+                active_hostless: int = 0, device_cutoffs: dict[str, int] | None = None,
+                night_isolated: Iterable[str] | None = None) -> tuple[list[list[bool] | None], str]:
+    """The 5-minute "in use" slots of each day record, by the rule `build` uses (arguments as there), and the
+    organisation rule's status (orgs_status; "ok": the organisation rule applies, else the packet rule). A call is
+    use, also when its relay has no hostname and the organisation rule would not count it (calls.py)."""
+    night_isolated = sorted(set(night_isolated or ()))
+    rule_status = orgs_status(activity, active_orgs, orgs_version, active_hostless, device_cutoffs, night_isolated)
+    if rule_status == "ok":
+        actives = [_orgs_active(a, active_orgs, active_hostless, device_cutoffs, night_isolated) for a in activity]
+    else:
+        cutoff = active_packets()
+        actives = [_active((a or {}).get("total"), cutoff) for a in activity]
+    for i, a in enumerate(activity):
+        if actives[i] is not None and (a or {}).get("calls"):
+            on = call_detection.call_bins(a["calls"], BIN_MIN, BINS_PER_DAY)
+            actives[i] = [x or c for x, c in zip(actives[i], on)]
+    return actives, rule_status
+
+
 def quiet_window(prev_active: list[bool] | None, active: list[bool] | None) -> dict[str, float] | None:
     """When the devices went quiet at night and came back (minutes from midnight; negative = evening).
 
@@ -294,6 +314,13 @@ def quiet_window(prev_active: list[bool] | None, active: list[bool] | None) -> d
     The quiet window is the longest such stretch that overlaps 00:00–06:00, so a silent day at work
     or school is not mistaken for the night. None when a needed day has no data, when there was no
     use at all (devices away or off), or when no stretch of at least MIN_QUIET_MIN overlaps the night.
+
+    `last_use`: the last use before the long quiet, i.e. the start of the longest stretch inside the quiet window
+    without any use, short ones included (the later one on a tie). The quiet window is closer to going to bed: short
+    uses after midnight before falling asleep are merged into it. This time is often close to falling asleep
+    (checked against a Fitbit, process/QuietWindowOnset.md, option A), but it can also be a short check after
+    waking in the night (asleep at 23:00, a check at 02:50: 02:55); the network cannot tell the two apart (Thierry
+    on PR 82). The same as quiet_start when nothing was merged.
     """
     if prev_active is None or active is None:
         return None
@@ -329,7 +356,10 @@ def quiet_window(prev_active: list[bool] | None, active: list[bool] | None) -> d
     s0, s1 = max(cands, key=lambda r: r[1] - r[0])
     start = (s0 - offset) * BIN_MIN
     end = (s1 - offset) * BIN_MIN
-    return {"quiet_start": float(start), "quiet_end": float(end), "quiet_hours": (end - start) / 60}
+    inside = [r for r in runs if r[0] >= s0 and r[1] <= s1]
+    long0 = max(inside, key=lambda r: (r[1] - r[0], r[0]))[0]
+    return {"quiet_start": float(start), "quiet_end": float(end), "quiet_hours": (end - start) / 60,
+            "last_use": float((long0 - offset) * BIN_MIN)}
 
 
 def _ddmm(iso: str) -> str:
@@ -608,18 +638,10 @@ def build(days: list[dict[str, Any]], activity: list[dict[str, Any] | None],
     """
     cutoff = active_packets()
     night_isolated = sorted(set(night_isolated or ()))
-    rule_status = orgs_status(activity, active_orgs, orgs_version, active_hostless, device_cutoffs, night_isolated)
+    actives, rule_status = day_actives(activity, active_orgs, orgs_version, active_hostless, device_cutoffs,
+                                       night_isolated)
     by_orgs = rule_status == "ok"
     by_date = {d["date"]: i for i, d in enumerate(days)}
-    if by_orgs:
-        actives = [_orgs_active(a, active_orgs, active_hostless, device_cutoffs, night_isolated) for a in activity]
-    else:
-        actives = [_active((a or {}).get("total"), cutoff) for a in activity]
-    # a call is use, also when its relay has no hostname and the organisation rule would not count it (calls.py)
-    for i, a in enumerate(activity):
-        if actives[i] is not None and (a or {}).get("calls"):
-            on = call_detection.call_bins(a["calls"], BIN_MIN, BINS_PER_DAY)
-            actives[i] = [x or c for x, c in zip(actives[i], on)]
 
     for i, d in enumerate(days):
         act = actives[i]
@@ -630,6 +652,7 @@ def build(days: list[dict[str, Any]], activity: list[dict[str, Any] | None],
             "quiet_start": qw["quiet_start"] if qw else None,
             "quiet_end": qw["quiet_end"] if qw else None,
             "quiet_hours": qw["quiet_hours"] if qw else None,
+            "last_use": qw["last_use"] if qw else None,
             "online_hours": sum(act) * BIN_MIN / 60 if act else None,
             "night_minutes": float(sum(act[: 6 * 60 // BIN_MIN]) * BIN_MIN) if act else None,
             "chat_sessions": _num(m.get("C2_F3_ChatSessionCount")),

@@ -21,21 +21,22 @@ from datetime import date, timedelta
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable
+from urllib.parse import quote
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import assistant, auth, care as care_mod, fasl, llm, metric_names, norms, notify, observability, observed, orgs, routine_suggest, setup_assist, site_lists, sites, speech as speech_mod
+from . import assistant, auth, care as care_mod, fasl, llm, metric_names, norms, notify, observability, observed, orgs, routine_suggest, setup_assist, site_lists, sites, speech as speech_mod, wearables as wearables_mod
 from . import sources as based_on   # the route function `sources` below would shadow the name
 from .notes import NoteStore
 from .groundtruth import blocks_on_day, day_summary, load_devices, load_plan, phase_by_day
 from .personas import PHASE_LABEL, persona_meta
-from .profiles import Device, Profile, ProfileStore, attention_summary, carry_in_use, resolve_devices
+from .profiles import Device, Profile, ProfileStore, attention_summary, carry_in_use, in_use_rule, resolve_devices
 from .settings import PRODUCT_NAME, Settings, load_settings
-from .store import DayStore
+from .store import DAY_PARTITIONS, RECORDED_SHARE, DayStore, recorded_all_day  # noqa: F401 (also used by tests)
 
 DEFAULT_BASELINE_DAYS = 14
 
@@ -111,26 +112,6 @@ def _hourly(activity: dict[str, Any] | None) -> list[int] | None:
     return [int(sum(tot[h * per:(h + 1) * per])) for h in range(24)]
 
 
-def in_use_rule(p: Profile) -> dict[str, Any]:
-    """How "in use" is counted for this person: {"rule", "cutoff", "version"}.
-
-    The profile's own setting decides (Profile.in_use, e.g. from a calibration night). Without one,
-    scripted personas keep the packet rule and everybody else gets CMN_ACTIVE_ORGS (0: packets).
-    `version` is the signature the person's day records must carry (their own excluded hosts)."""
-    iu = p.in_use or {}
-    rule = iu.get("rule")
-    packets = {"rule": "packets", "cutoff": 0, "version": None, "hostless": 0, "device_cutoffs": None,
-               "night_isolated": None}
-    if rule == "packets" or (rule is None and p.persona):
-        return packets
-    cutoff = int(iu.get("cutoff") or observed.active_orgs() or (observed.DEFAULT_ACTIVE_ORGS if rule == "orgs" else 0))
-    if cutoff <= 0:
-        return packets
-    return {"rule": "orgs", "cutoff": cutoff, "version": orgs.signature(iu.get("exclude") or ()),
-            "hostless": int(iu.get("hostless") or 0), "device_cutoffs": iu.get("device_cutoffs") or None,
-            "night_isolated": (p.resolved_in_use or {}).get("night_isolated_devices") or None}
-
-
 def orgs_cutoff(p: Profile) -> int:
     """The organisation rule's cutoff for this person, 0 for the packet rule (see in_use_rule)."""
     return in_use_rule(p)["cutoff"]
@@ -146,17 +127,6 @@ def profile_meta(p: Profile) -> dict[str, Any]:
 # first day, today so far, an outage), as their band comes from whole days (fasl_config_people.json's F1 band fired
 # mostly on such days; review of PR 76). The value is still shown; only its μ is left out (0).
 PARTIAL_DAY_UNSCORED = ("F1_DistinctSocial",)
-DAY_PARTITIONS = 24 * 12            # the gateway writes a partition every 5 minutes, also while a person's devices are quiet
-RECORDED_SHARE = 0.9                # at most about 2.4 h of a day missing
-
-
-def recorded_all_day(rec: dict[str, Any]) -> bool:
-    """The gateway recorded (nearly) the whole day: by its partitions, not by the person's packets, so a phone in
-    airplane mode at night does not make a day partial (review of PR 74)."""
-    n = rec.get("n_partitions")
-    return isinstance(n, int) and n >= RECORDED_SHARE * DAY_PARTITIONS
-
-
 def _scored_metrics(rec: dict[str, Any], scripted: bool) -> dict[str, Any]:
     if scripted or recorded_all_day(rec):
         return rec["metrics"]
@@ -418,6 +388,17 @@ AWAY_SUGGESTIONS = frozenset({"week", "away_from", "away_to"})
 
 def sees_away(user: auth.User) -> bool:
     return user.role == "single" or user.professional
+
+
+# Values of a night for the person and professionals only, not yet for parents (Thierry on PR 82, option A of
+# process/QuietWindowOnset.md): the last use before the long quiet.
+PARENT_HIDDEN_OBSERVED = frozenset({"last_use"})
+
+
+def hide_from_parents(tl: dict[str, Any]) -> dict[str, Any]:
+    days = [{**d, "observed": {k: v for k, v in d["observed"].items() if k not in PARENT_HIDDEN_OBSERVED}}
+            if isinstance(d.get("observed"), dict) else d for d in tl.get("days") or []]
+    return {**tl, "days": days}
 # Day record fields keyed by device: the person sees "Device 1", ... instead of the network's labels.
 PER_DEVICE_FIELDS = ("devices", "devices_vpn", "orgs_devices", "orgs_hostless_devices")
 
@@ -647,6 +628,14 @@ class NotifyBody(BaseModel):
     names: bool = False
 
 
+class WearableShareBody(BaseModel):
+    """Who besides the person may see their wearable's nights (wearables.py; Google's Limited Use rules)."""
+    clinicians: bool = True
+    parents: bool = False
+    assistant: bool = False
+    research: bool = False          # the nights may go into the comparison for the thesis (wearable_compare.py)
+
+
 class AssistantCheckBody(BaseModel):
     base_url: str
     model: str
@@ -675,7 +664,8 @@ class ProfileBody(BaseModel):
 
 
 def create_app(settings: Settings | None = None, llm_client: Any = None,
-               speech_transport: Any = None, mail_sender: Any = None) -> FastAPI:
+               speech_transport: Any = None, mail_sender: Any = None,
+               wearables: wearables_mod.Wearables | None = None) -> FastAPI:
     settings = settings or load_settings()
     assistant_cfg = assistant.AssistantConfig(settings.home_dir)
     app = FastAPI(title=f"{PRODUCT_NAME} – results API")
@@ -685,6 +675,8 @@ def create_app(settings: Settings | None = None, llm_client: Any = None,
     notes = NoteStore(settings.home_dir)
     carestore = care_mod.CareStore(settings.home_dir)
     speech = speech_mod.Speech(transport=speech_transport)
+    wear = wearables or wearables_mod.Wearables(settings.home_dir)
+    wearables_mod.hide_callback_query()
     keys: dict[str, bytes] = {}
 
     def answer_key() -> bytes:     # created on the first answer, not at import (tests, tools)
@@ -811,6 +803,8 @@ def create_app(settings: Settings | None = None, llm_client: Any = None,
                             help_sites=site_categories(settings) if user.professional else None)
         if user.role == "single":
             return for_person(tl)
+        if not sees_away(user):
+            tl = hide_from_parents(tl)
         return {**tl, "notes": notes.notes(pid), "seen": notes.seen(pid)}
 
     # ---- onboarding and care plan ----
@@ -1114,6 +1108,8 @@ def create_app(settings: Settings | None = None, llm_client: Any = None,
         if person:
             tl = for_person(tl)
         else:
+            if not sees_away(user):
+                tl = hide_from_parents(tl)
             tl["notes"] = notes.notes(pid)
         if not tl["days"]:
             raise HTTPException(409, "No data for this profile yet.")
@@ -1243,9 +1239,97 @@ def create_app(settings: Settings | None = None, llm_client: Any = None,
         return _save(body, pid, old)
 
     @app.delete("/api/profiles/{pid}")
-    def delete_profile(pid: str, user: auth.User = Depends(multi_user)) -> dict[str, bool]:
+    def delete_profile(pid: str, user: auth.User = Depends(multi_user)) -> dict[str, Any]:
         profile_for(user, pid)
-        return {"ok": profiles.delete(pid)}
+        gone = wear.disconnect(pid)   # a connected wearable: revoked at Google, its nights deleted
+        return {"ok": profiles.delete(pid), "wearable_revoked": gone["revoked"]}
+
+    # ---- wearables (wearables.py, process/Wearables.md) ----
+
+    def own_profile(user: auth.User, pid: str) -> Profile:
+        """Only the person connects a wearable and decides who sees it (Google's Limited Use rules)."""
+        p = profile_for(user, pid)
+        if user.role != "single":
+            raise HTTPException(403, "Only the person can connect a wearable and choose who sees it, in My week.")
+        return p
+
+    def wearable_status_for(user: auth.User, p: Profile) -> dict[str, Any]:
+        """The person sees everything. Whom the person allowed to see the nights (wearables.may_see) also sees
+        when it was connected, the last night and errors; everybody else only whether a Fitbit is connected.
+        The sharing choices are the person's alone."""
+        st = wear.status(p.id, persona=bool(p.persona))
+        if user.role == "single":
+            return st
+        base = {k: st[k] for k in ("available", "reason", "connected", "status")}
+        if st["connected"] and wearables_mod.may_see(user, st["share"]):
+            base.update({k: st[k] for k in ("source", "connected_at", "last_sync", "last_night", "nights", "error")})
+        return base
+
+    @app.get("/api/wearables")
+    def wearables_overview(user: auth.User = Depends(multi_user)) -> dict[str, Any]:
+        """Settings → People: whether each person connected a Fitbit (no sleep data; details as allowed)."""
+        return {"available": wear.config.configured,
+                "profiles": {p.id: wearable_status_for(user, p) for p in visible(user)}}
+
+    @app.get("/api/profiles/{pid}/wearables")
+    def wearable_status(pid: str, user: auth.User = Depends(current_user)) -> dict[str, Any]:
+        return wearable_status_for(user, profile_for(user, pid))
+
+    @app.post("/api/profiles/{pid}/wearables/google/start")
+    def wearable_start(pid: str, body: WearableShareBody, response: Response,
+                       user: auth.User = Depends(current_user)) -> dict[str, str]:
+        p = own_profile(user, pid)
+        if p.persona:
+            raise HTTPException(409, "Scripted people have no wearable.")
+        try:
+            url, state = wear.start(pid, user.username, body.model_dump())
+        except wearables_mod.WearableError as e:
+            raise HTTPException(409, str(e))
+        # Lax, not Strict: it has to come along when Google sends the browser back
+        response.set_cookie(wearables_mod.STATE_COOKIE, state, max_age=wearables_mod.STATE_MINUTES * 60,
+                            httponly=True, samesite="lax", path=wearables_mod.CALLBACK_PATH,
+                            secure=os.environ.get("CMN_COOKIE_SECURE", "") in ("1", "true", "yes"))
+        return {"url": url}
+
+    @app.get(wearables_mod.CALLBACK_PATH)
+    def wearable_callback(request: Request, state: str = "", code: str | None = None,
+                          error: str | None = None) -> RedirectResponse:
+        """Google sends the browser back here. The session cookie (SameSite=Strict) does not come along on that
+        redirect, so the one-time state, bound to this browser by its own cookie, stands in for the login."""
+        try:
+            wear.finish(state, code, request.cookies.get(wearables_mod.STATE_COOKIE), error)
+            target = "/?wearables=connected"
+        except wearables_mod.WearableError as e:
+            target = "/?wearables=error&msg=" + quote(str(e))
+        resp = RedirectResponse(target, status_code=303)
+        resp.delete_cookie(wearables_mod.STATE_COOKIE, path=wearables_mod.CALLBACK_PATH)
+        return resp
+
+    @app.put("/api/profiles/{pid}/wearables/share")
+    def wearable_share(pid: str, body: WearableShareBody, user: auth.User = Depends(current_user)) -> dict[str, Any]:
+        p = own_profile(user, pid)
+        try:
+            wear.set_share(pid, body.model_dump())
+        except wearables_mod.WearableError as e:
+            raise HTTPException(409, str(e))
+        return wear.status(pid, persona=bool(p.persona))
+
+    @app.delete("/api/profiles/{pid}/wearables")
+    def wearable_disconnect(pid: str, user: auth.User = Depends(current_user)) -> dict[str, Any]:
+        p = own_profile(user, pid)
+        gone = wear.disconnect(pid)
+        return {**wear.status(pid, persona=bool(p.persona)), "revoked": gone["revoked"],
+                "google_connections_url": wearables_mod.GOOGLE_CONNECTIONS_URL}
+
+    @app.get("/api/profiles/{pid}/wearables/nights")
+    def wearable_nights(pid: str, first: str | None = None, last: str | None = None,
+                        user: auth.User = Depends(current_user)) -> dict[str, Any]:
+        """The wearable's nights, for the person and for whom the person allowed (wearables.may_see)."""
+        profile_for(user, pid)
+        st = wear.status(pid)
+        if not st["connected"] or not wearables_mod.may_see(user, st["share"]):
+            raise HTTPException(403, "The person has not shared their Fitbit sleep with you.")
+        return {"source": "Fitbit (Google Health)", "nights": wear.nights(pid, first, last)}
 
     if settings.web_dist.is_dir():
         app.mount("/", StaticFiles(directory=settings.web_dist, html=True), name="web")

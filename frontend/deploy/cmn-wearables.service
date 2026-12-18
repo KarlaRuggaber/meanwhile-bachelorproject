@@ -1,0 +1,11 @@
+[Unit]
+Description=Portal: fetch connected people's Fitbit nights (frontend/deploy/portal-wearables)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/portal-wearables
+Nice=10
+# a hanging Google API must not stop the hourly runs; the script ends the run inside the container after 5 minutes
+TimeoutStartSec=10min

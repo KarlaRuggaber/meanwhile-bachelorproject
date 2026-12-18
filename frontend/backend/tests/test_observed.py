@@ -44,6 +44,17 @@ def test_brief_check_in_the_night_does_not_end_the_window():
     assert (hm(q["quiet_start"]), hm(q["quiet_end"])) == ("23:00", "07:00")
 
 
+def test_last_use_before_the_long_quiet():
+    # short uses after midnight before falling asleep are merged into the quiet window; the last of them is
+    # the last use before the long quiet (option A of process/QuietWindowOnset.md)
+    prev = day(("19:00", "22:30"))
+    today = day(("00:30", "00:40"), ("01:10", "01:20"), ("07:00", "08:00"))
+    q = ob.quiet_window(prev, today)
+    assert (hm(q["quiet_start"]), hm(q["last_use"]), hm(q["quiet_end"])) == ("22:30", "01:20", "07:00")
+    plain = ob.quiet_window(day(("19:00", "22:30")), day(("06:45", "07:15")))
+    assert plain["last_use"] == plain["quiet_start"]                  # nothing merged: the same time
+
+
 def test_check_in_the_evening_or_morning_still_counts():
     prev = day(("19:00", "21:00"), ("23:30", "23:35"))      # going to bed: last check 23:30
     today = day(("06:05", "06:10"), ("12:00", "13:00"))     # wake check at 06:05, then away
@@ -331,10 +342,16 @@ def test_api_attention_and_reference_switch(tmp_path):
     assert ext["gate"] == pooled["gate"]                    # the reference never touches the gate
     assert doc.get("/api/profiles/tester?reference=healthy").status_code == 400
     assert doc.get("/api/profiles/tester?age_band=3-5").status_code == 400
+    assert not any("last_use" in d["observed"] for d in pooled["days"])  # "doc" is no professional yet: a parent
+    users.add("mum", "pw-mum", "multi", ["*"])                          # a parent: not yet (Thierry on PR 82)
+    users.set_professional("doc", True)
+    assert any("last_use" in d["observed"] for d in client("doc", "pw-doc").get("/api/profiles/tester").json()["days"])
+    assert not any("last_use" in d["observed"] for d in client("mum", "pw-mum").get("/api/profiles/tester").json()["days"])
     anna = client("anna", "pw-anna")
     assert "attention" not in anna.get("/api/profiles").json()[0]
     me = anna.get("/api/profiles/tester?reference=external").json()
     assert me["observed"]["reference"] is None and all("percentile_ref" not in d["observed"] for d in me["days"])
+    assert any("last_use" in d["observed"] for d in me["days"])          # the person sees it
 
 
 def test_person_view_drops_the_clinical_setup():
