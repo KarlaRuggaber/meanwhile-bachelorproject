@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
@@ -70,6 +71,17 @@ def test_an_evening_break_is_not_the_night():
     onset, wake, gap = find_night_idle_gap(df, 30, DAY, prev_evening(prev))
     assert (onset, wake) == (pd.Timestamp(f"{DAY} 00:40"), pd.Timestamp(f"{DAY} 07:00"))
     assert gap == 380.0
+
+
+@pytest.mark.parametrize("unit", ["ns", "us", "ms"])
+def test_the_night_does_not_depend_on_the_timestamp_unit(unit):
+    # the ingest's Parquet files hold microseconds, pandas' date_range nanoseconds
+    prev, df = _at(PREV, ("20:00", "23:30")), _at(DAY, ("07:30", "09:00"), ("22:00", "23:00"))
+    prev, df = (d.astype({"Timestamp": f"datetime64[{unit}]"}) for d in (prev, df))
+    assert df["Timestamp"].dtype == f"datetime64[{unit}]"
+    v = _c4(df, prev)
+    assert v["C4_F1_OnsetDelayFrom2200Min"] == 90.0
+    assert v["C4_F2_WakeAfter0400Min"] == 210.0
 
 
 def test_a_midday_pause_is_not_the_night():
