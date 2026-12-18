@@ -97,7 +97,8 @@ export interface PhaseInfo {
 /** Layer 1: what the network saw on a day (times in minutes from midnight; negative = evening before). */
 export interface DayObserved {
   quiet_start: number | null; quiet_end: number | null; quiet_hours: number | null;
-  /** The last use before the long quiet (minutes from midnight): close to falling asleep. The person and
+  /** The last use before the long quiet (minutes from midnight): often close to falling asleep, but
+   *  it can also be a short check after waking up in the night. The person and
    *  professionals only, not parents (backend PARENT_HIDDEN_OBSERVED). */
   last_use?: number | null;
   online_hours: number | null; night_minutes: number | null;

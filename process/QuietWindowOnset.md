@@ -8,7 +8,9 @@ without any use (short ones included); the same as "went quiet" when nothing was
 draws it as a dark line across the night's bar and names it in the tooltip ("last use before the long quiet"),
 with a key entry. The person and professionals get it, parents not (`api.PARENT_HIDDEN_OBSERVED`). No usual
 range and no flags: the quiet window, its ranges and its flags are unchanged. `wearable_compare` reports it
-against the Fitbit's sleep onset ("last use vs fell asleep").
+against the Fitbit's sleep onset ("last use vs fell asleep"). Its limit (Thierry on PR 82): it can also be a short check after waking in
+the night (asleep at 23:00, a check at 02:50, the line at 02:55), and the network cannot tell the two apart. The
+key's text says so; a clinician should not read the line as the time of falling asleep on its own.
 
 ## Thierry's answers (PR 82, 18.12.)
 

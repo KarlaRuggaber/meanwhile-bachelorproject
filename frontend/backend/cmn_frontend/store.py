@@ -40,29 +40,27 @@ DAY_PARTITIONS = 24 * 12
 RECORDED_SHARE = 0.9                # at most about 2.4 h of a day missing
 
 
-NIGHT_SILENCE_SLOTS = 10 * 12      # one stretch this long without the person's devices is a night with the phone off
+SILENT_NIGHT_HOURS = (21, 9)       # the person's devices may be silent then (a phone off or in airplane mode at night)
 
 
 def recorded_all_day(rec: dict[str, Any]) -> bool:
     """The day was recorded (nearly) whole for this person: the gateway recorded at least RECORDED_SHARE of the day
     (`recorded_slots`, anybody's partitions), and the person's devices were missing at most the rest of it while
-    the gateway recorded (`own_slots`), not counting one stretch of up to NIGHT_SILENCE_SLOTS: a phone in airplane
-    mode at night does not make a day partial (review of PR 74), devices away from the network for most of the day
-    do (review of PR 82). Records from before the slots were stored fall back to the person's own partitions
-    (stricter: a silent night counts as a gap)."""
+    the gateway recorded (`own_slots`), not counting the night (SILENT_NIGHT_HOURS, 21:00-09:00): a phone in
+    airplane mode at night does not make a day partial (review of PR 74), devices away from the network during the
+    day do, also a day out (review of PR 82: F1_DistinctSocial from the few hours left would push C1 up). Records
+    from before the slots were stored fall back to the person's own partitions (stricter: a silent night counts as
+    a gap)."""
     g, o = rec.get("recorded_slots"), rec.get("own_slots")
     if not (isinstance(g, str) and isinstance(o, str) and len(g) == len(o) == DAY_PARTITIONS):
         n = rec.get("n_partitions")
         return isinstance(n, int) and n >= RECORDED_SHARE * DAY_PARTITIONS
     if g.count("1") < RECORDED_SHARE * DAY_PARTITIONS:
         return False
-    run = longest = missing = 0
-    for gi, oi in zip(g, o):
-        m = gi == "1" and oi == "0"
-        run = run + 1 if m else 0
-        longest = max(longest, run)
-        missing += m
-    return missing - min(longest, NIGHT_SILENCE_SLOTS) <= (1 - RECORDED_SHARE) * DAY_PARTITIONS
+    per_hour = DAY_PARTITIONS // 24
+    day = range(SILENT_NIGHT_HOURS[1] * per_hour, SILENT_NIGHT_HOURS[0] * per_hour)
+    missing = sum(g[i] == "1" and o[i] == "0" for i in day)
+    return missing <= (1 - RECORDED_SHARE) * DAY_PARTITIONS
 
 
 def recorded_slots(starts: Iterable[Any]) -> str:

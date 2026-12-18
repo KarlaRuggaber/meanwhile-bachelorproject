@@ -179,6 +179,11 @@ def test_a_silent_phone_is_no_gap_but_is_counted():
     assert not recorded_all_day({"recorded_slots": mask_of(), "own_slots": mask_of((0, 161))})
     assert recorded_all_day({"recorded_slots": mask_of(), "own_slots": mask_of((0, 96), (150, 170))})  # night, 1h40
     assert not recorded_all_day({"recorded_slots": mask_of((200, 288)), "own_slots": mask_of((200, 288))})  # today
+    # only the night may be silent (Thierry on PR 82): a day out, a recording that starts at 12:20, a phone off all night
+    assert not recorded_all_day({"recorded_slots": mask_of(), "own_slots": mask_of((96, 240))})   # out 08:00-20:00
+    assert not recorded_all_day({"recorded_slots": mask_of(), "own_slots": mask_of((0, 148))})    # from 12:20
+    assert recorded_all_day({"recorded_slots": mask_of(), "own_slots": mask_of((0, 108), (252, 288))})  # 21:00-09:00
+    assert recorded_all_day({"recorded_slots": mask_of(), "own_slots": mask_of((0, 108), (120, 148))})  # +2h20 by day
     slots = slots_of([("20:00", "23:30")], [("07:00", "09:00")])
     row = C.compare_night(fitbit("2026-12-17", -20, 410), {"portal": slots}, None, False, "ok",
                           night_mask(gateway, silent), night_mask(gateway, silent, key="own_slots"))

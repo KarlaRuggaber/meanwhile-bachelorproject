@@ -317,8 +317,10 @@ def quiet_window(prev_active: list[bool] | None, active: list[bool] | None) -> d
 
     `last_use`: the last use before the long quiet, i.e. the start of the longest stretch inside the quiet window
     without any use, short ones included (the later one on a tie). The quiet window is closer to going to bed: short
-    uses after midnight before falling asleep are merged into it. This time is close to falling asleep (checked
-    against a Fitbit, process/QuietWindowOnset.md, option A). The same as quiet_start when nothing was merged.
+    uses after midnight before falling asleep are merged into it. This time is often close to falling asleep
+    (checked against a Fitbit, process/QuietWindowOnset.md, option A), but it can also be a short check after
+    waking in the night (asleep at 23:00, a check at 02:50: 02:55); the network cannot tell the two apart (Thierry
+    on PR 82). The same as quiet_start when nothing was merged.
     """
     if prev_active is None or active is None:
         return None

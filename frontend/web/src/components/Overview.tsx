@@ -420,7 +420,7 @@ function Charts({ tl, person, selectedDay, onSelectDay, focus }: {
           {baselineKey}
           <span><i className="kdot kdot-night" /> use during the quiet window</span>
           {days.some((d) => lastUseLater(d.observed)) && (
-            <span title="Short uses after midnight do not end the quiet window. The quiet window is then closer to going to bed, and this line closer to falling asleep.">
+            <span title="Short uses after midnight do not end the quiet window. The quiet window is then closer to going to bed, and this line often closer to falling asleep. It can also be a short check after waking up in the night: the network cannot tell the two apart.">
               <i className="key-last-use" /> last use before the long quiet</span>
           )}
           {!person && <span><i className="key-bar key-bar-diff" /> clearly different from the usual{hasRef ? " or typical" : ""} range</span>}
