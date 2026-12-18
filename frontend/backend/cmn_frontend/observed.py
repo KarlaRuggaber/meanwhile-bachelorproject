@@ -285,6 +285,26 @@ def _orgs_active(a: dict[str, Any] | None, cutoff: int, hostless: int = 0,
     return [x or h >= hostless for x, h in zip(act, a.get("orgs_hostless") or [0] * BINS_PER_DAY)]
 
 
+def day_actives(activity: list[dict[str, Any] | None], active_orgs: int = 0, orgs_version: str | None = None,
+                active_hostless: int = 0, device_cutoffs: dict[str, int] | None = None,
+                night_isolated: Iterable[str] | None = None) -> tuple[list[list[bool] | None], str]:
+    """The 5-minute "in use" slots of each day record, by the rule `build` uses (arguments as there), and the
+    organisation rule's status (orgs_status; "ok": the organisation rule applies, else the packet rule). A call is
+    use, also when its relay has no hostname and the organisation rule would not count it (calls.py)."""
+    night_isolated = sorted(set(night_isolated or ()))
+    rule_status = orgs_status(activity, active_orgs, orgs_version, active_hostless, device_cutoffs, night_isolated)
+    if rule_status == "ok":
+        actives = [_orgs_active(a, active_orgs, active_hostless, device_cutoffs, night_isolated) for a in activity]
+    else:
+        cutoff = active_packets()
+        actives = [_active((a or {}).get("total"), cutoff) for a in activity]
+    for i, a in enumerate(activity):
+        if actives[i] is not None and (a or {}).get("calls"):
+            on = call_detection.call_bins(a["calls"], BIN_MIN, BINS_PER_DAY)
+            actives[i] = [x or c for x, c in zip(actives[i], on)]
+    return actives, rule_status
+
+
 def quiet_window(prev_active: list[bool] | None, active: list[bool] | None) -> dict[str, float] | None:
     """When the devices went quiet at night and came back (minutes from midnight; negative = evening).
 
@@ -608,18 +628,10 @@ def build(days: list[dict[str, Any]], activity: list[dict[str, Any] | None],
     """
     cutoff = active_packets()
     night_isolated = sorted(set(night_isolated or ()))
-    rule_status = orgs_status(activity, active_orgs, orgs_version, active_hostless, device_cutoffs, night_isolated)
+    actives, rule_status = day_actives(activity, active_orgs, orgs_version, active_hostless, device_cutoffs,
+                                       night_isolated)
     by_orgs = rule_status == "ok"
     by_date = {d["date"]: i for i, d in enumerate(days)}
-    if by_orgs:
-        actives = [_orgs_active(a, active_orgs, active_hostless, device_cutoffs, night_isolated) for a in activity]
-    else:
-        actives = [_active((a or {}).get("total"), cutoff) for a in activity]
-    # a call is use, also when its relay has no hostname and the organisation rule would not count it (calls.py)
-    for i, a in enumerate(activity):
-        if actives[i] is not None and (a or {}).get("calls"):
-            on = call_detection.call_bins(a["calls"], BIN_MIN, BINS_PER_DAY)
-            actives[i] = [x or c for x, c in zip(actives[i], on)]
 
     for i, d in enumerate(days):
         act = actives[i]

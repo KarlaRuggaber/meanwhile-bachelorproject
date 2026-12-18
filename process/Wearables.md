@@ -219,7 +219,26 @@ sudo docker exec cmn-portal-v3 python -m cmn_frontend.wearables status
 5. **About the data:** new lines on what the wearable adds and what it does not. "Asleep" is the wearable's estimate,
    not a sleep lab's.
 
-## 7. Step 5: for the thesis
+## 7. Step 5: for the thesis (built: `cmn_frontend/wearable_compare.py`)
+
+```bash
+sudo docker exec cmn-portal-v3 python -m cmn_frontend.wearable_compare --profile thierry          # report
+sudo docker exec cmn-portal-v3 python -m cmn_frontend.wearable_compare --profile thierry --csv -  # one row per night
+```
+
+What it compares, per Fitbit night (the date it ends on), with the person's own "in use" rule and with the plain
+packet rule:
+
+- the quiet window against fell asleep / woke up / length: bias, SD, Bland-Altman limits, mean absolute difference,
+  share within 15 / 30 / 60 minutes;
+- 5-minute slots from 18:00 to 14:00: in use while asleep, device use while awake in bed, the waking episodes with
+  device use, and over the window asleep-and-quiet, quiet-is-asleep, awake-and-in-use and Cohen's kappa (awake
+  without a device is common, so the network is expected to miss much of the time awake);
+- the thesis metrics of the day record: C4_F1 onset and C4_F2 wake (left out when clamped at 04:00) against the
+  Fitbit, and C4_F5 micro-sessions against the Fitbit's waking episodes 01-07 (Spearman);
+- away periods of the care plan and nights without network data on both days are left out of the summary.
+
+The original plan for this step:
 
 - An evaluation script, e.g. `evaluation/wearable_compare.py`, for Thierry's nights. It compares the quiet window
   with the Fitbit's sleep onset and wake time:

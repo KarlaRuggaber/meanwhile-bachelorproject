@@ -38,6 +38,7 @@ import contextlib
 import fcntl
 import hmac
 import json
+import logging
 import os
 import secrets
 import shutil
@@ -118,6 +119,23 @@ def urllib_http(method: str, url: str, *, headers: dict[str, str] | None = None,
         return status, (json.loads(raw) if raw else {})
     except ValueError:
         return status, {"raw": raw[:200].decode("utf-8", "replace")}
+
+
+class HideCallbackQuery(logging.Filter):
+    """Leaves Google's one-time login code (the callback's query) out of the web server's access log."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str) \
+                and args[2].startswith(CALLBACK_PATH + "?"):
+            record.args = (*args[:2], CALLBACK_PATH + "?…", *args[3:])
+        return True
+
+
+def hide_callback_query(logger_name: str = "uvicorn.access") -> None:
+    log = logging.getLogger(logger_name)
+    if not any(isinstance(f, HideCallbackQuery) for f in log.filters):
+        log.addFilter(HideCallbackQuery())
 
 
 # ---- files ----

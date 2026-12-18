@@ -338,3 +338,15 @@ def test_api_deleting_the_profile_deletes_the_wearable_data(portal):
     connect(w)
     assert client("doc").delete("/api/profiles/thierry").json()["ok"]
     assert not w.status("thierry")["connected"] and not w.night_dir("thierry").exists()
+
+
+def test_the_login_code_stays_out_of_the_access_log():
+    import logging
+    rec = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
+                            ("1.2.3.4:0", "GET", W.CALLBACK_PATH + "?state=s&code=secret-code", "1.1", 303), None)
+    W.HideCallbackQuery().filter(rec)
+    assert "secret-code" not in rec.getMessage() and W.CALLBACK_PATH in rec.getMessage()
+    other = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
+                              ("1.2.3.4:0", "GET", "/api/me?x=1", "1.1", 200), None)
+    W.HideCallbackQuery().filter(other)
+    assert "/api/me?x=1" in other.getMessage()

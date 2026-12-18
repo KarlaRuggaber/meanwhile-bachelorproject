@@ -353,3 +353,24 @@ class ProfileStore:
         keep = [p for p in profiles if p.id != pid]
         self._save(keep)
         return len(keep) != len(profiles)
+
+
+def in_use_rule(p: "Profile") -> dict[str, Any]:
+    """How "in use" is counted for this person: {"rule", "cutoff", "version"}.
+
+    The profile's own setting decides (Profile.in_use, e.g. from a calibration night). Without one,
+    scripted personas keep the packet rule and everybody else gets CMN_ACTIVE_ORGS (0: packets).
+    `version` is the signature the person's day records must carry (their own excluded hosts)."""
+    from . import observed, orgs          # here, not at the top: observed is heavy for the profile tools
+    iu = p.in_use or {}
+    rule = iu.get("rule")
+    packets = {"rule": "packets", "cutoff": 0, "version": None, "hostless": 0, "device_cutoffs": None,
+               "night_isolated": None}
+    if rule == "packets" or (rule is None and p.persona):
+        return packets
+    cutoff = int(iu.get("cutoff") or observed.active_orgs() or (observed.DEFAULT_ACTIVE_ORGS if rule == "orgs" else 0))
+    if cutoff <= 0:
+        return packets
+    return {"rule": "orgs", "cutoff": cutoff, "version": orgs.signature(iu.get("exclude") or ()),
+            "hostless": int(iu.get("hostless") or 0), "device_cutoffs": iu.get("device_cutoffs") or None,
+            "night_isolated": (p.resolved_in_use or {}).get("night_isolated_devices") or None}

@@ -34,7 +34,7 @@ from . import sources as based_on   # the route function `sources` below would s
 from .notes import NoteStore
 from .groundtruth import blocks_on_day, day_summary, load_devices, load_plan, phase_by_day
 from .personas import PHASE_LABEL, persona_meta
-from .profiles import Device, Profile, ProfileStore, attention_summary, carry_in_use, resolve_devices
+from .profiles import Device, Profile, ProfileStore, attention_summary, carry_in_use, in_use_rule, resolve_devices
 from .settings import PRODUCT_NAME, Settings, load_settings
 from .store import DayStore
 
@@ -110,26 +110,6 @@ def _hourly(activity: dict[str, Any] | None) -> list[int] | None:
     per = max(1, 60 // int(activity.get("bin_minutes") or 5))
     tot = activity["total"]
     return [int(sum(tot[h * per:(h + 1) * per])) for h in range(24)]
-
-
-def in_use_rule(p: Profile) -> dict[str, Any]:
-    """How "in use" is counted for this person: {"rule", "cutoff", "version"}.
-
-    The profile's own setting decides (Profile.in_use, e.g. from a calibration night). Without one,
-    scripted personas keep the packet rule and everybody else gets CMN_ACTIVE_ORGS (0: packets).
-    `version` is the signature the person's day records must carry (their own excluded hosts)."""
-    iu = p.in_use or {}
-    rule = iu.get("rule")
-    packets = {"rule": "packets", "cutoff": 0, "version": None, "hostless": 0, "device_cutoffs": None,
-               "night_isolated": None}
-    if rule == "packets" or (rule is None and p.persona):
-        return packets
-    cutoff = int(iu.get("cutoff") or observed.active_orgs() or (observed.DEFAULT_ACTIVE_ORGS if rule == "orgs" else 0))
-    if cutoff <= 0:
-        return packets
-    return {"rule": "orgs", "cutoff": cutoff, "version": orgs.signature(iu.get("exclude") or ()),
-            "hostless": int(iu.get("hostless") or 0), "device_cutoffs": iu.get("device_cutoffs") or None,
-            "night_isolated": (p.resolved_in_use or {}).get("night_isolated_devices") or None}
 
 
 def orgs_cutoff(p: Profile) -> int:
@@ -695,6 +675,7 @@ def create_app(settings: Settings | None = None, llm_client: Any = None,
     carestore = care_mod.CareStore(settings.home_dir)
     speech = speech_mod.Speech(transport=speech_transport)
     wear = wearables or wearables_mod.Wearables(settings.home_dir)
+    wearables_mod.hide_callback_query()
     keys: dict[str, bytes] = {}
 
     def answer_key() -> bytes:     # created on the first answer, not at import (tests, tools)
