@@ -388,6 +388,17 @@ AWAY_SUGGESTIONS = frozenset({"week", "away_from", "away_to"})
 
 def sees_away(user: auth.User) -> bool:
     return user.role == "single" or user.professional
+
+
+# Values of a night for the person and professionals only, not yet for parents (Thierry on PR 82, option A of
+# process/QuietWindowOnset.md): the last use before the long quiet.
+PARENT_HIDDEN_OBSERVED = frozenset({"last_use"})
+
+
+def hide_from_parents(tl: dict[str, Any]) -> dict[str, Any]:
+    days = [{**d, "observed": {k: v for k, v in d["observed"].items() if k not in PARENT_HIDDEN_OBSERVED}}
+            if isinstance(d.get("observed"), dict) else d for d in tl.get("days") or []]
+    return {**tl, "days": days}
 # Day record fields keyed by device: the person sees "Device 1", ... instead of the network's labels.
 PER_DEVICE_FIELDS = ("devices", "devices_vpn", "orgs_devices", "orgs_hostless_devices")
 
@@ -792,6 +803,8 @@ def create_app(settings: Settings | None = None, llm_client: Any = None,
                             help_sites=site_categories(settings) if user.professional else None)
         if user.role == "single":
             return for_person(tl)
+        if not sees_away(user):
+            tl = hide_from_parents(tl)
         return {**tl, "notes": notes.notes(pid), "seen": notes.seen(pid)}
 
     # ---- onboarding and care plan ----
@@ -1095,6 +1108,8 @@ def create_app(settings: Settings | None = None, llm_client: Any = None,
         if person:
             tl = for_person(tl)
         else:
+            if not sees_away(user):
+                tl = hide_from_parents(tl)
             tl["notes"] = notes.notes(pid)
         if not tl["days"]:
             raise HTTPException(409, "No data for this profile yet.")

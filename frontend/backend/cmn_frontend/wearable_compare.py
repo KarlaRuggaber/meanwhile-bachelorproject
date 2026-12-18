@@ -6,6 +6,7 @@ network saw in the same night, on three levels:
 1. **The quiet window** (observed.quiet_window), as the portal shows it: when the devices went quiet against when
    the Fitbit says the person fell asleep, and when they came back against waking up. Positive differences: the
    devices went quiet (came back) *later* than the sleep began (ended).
+   Also the last use before the long quiet (observed.quiet_window's `last_use`) against falling asleep.
 2. **5-minute slots** between 18:00 and 14:00, the quiet window's night: "in use" (observed.day_actives, the
    person's own rule) against "awake" from the Fitbit's stages (a slot is asleep when at least half of it lies in a
    sleep stage). Reported: use while asleep, the waking episodes during the night with device use, and, over the
@@ -233,7 +234,9 @@ def compare_night(night: dict[str, Any], slots_by_rule: dict[str, list[bool] | N
         row[p + "network_data"] = net.get(rule, first)
         row[p + "quiet_start_min"] = qw["quiet_start"] if qw else None
         row[p + "quiet_end_min"] = qw["quiet_end"] if qw else None
+        row[p + "last_use_min"] = qw.get("last_use") if qw else None
         row[p + "onset_diff_min"] = _diff(row[p + "quiet_start_min"], night["start_min"])
+        row[p + "last_use_diff_min"] = _diff(row[p + "last_use_min"], night["start_min"])
         row[p + "wake_diff_min"] = _diff(row[p + "quiet_end_min"], night["end_min"])
         row[p + "duration_diff_min"] = (None if not qw else
                                         round(qw["quiet_hours"] * 60 - (night["end_min"] - night["start_min"]), 1))
@@ -373,6 +376,7 @@ def summarize(rows: list[dict[str, Any]], rules: list[str]) -> dict[str, Any]:
                              "nights_recording_gap": sum(1 for r in used if r[p + "network_data"] == "partial"),
                              "nights_without_quiet_window": sum(1 for r in withnet if r[p + "quiet_start_min"] is None),
                              "onset": agreement(r[p + "onset_diff_min"] for r in withnet),
+                             "last_use": agreement(r[p + "last_use_diff_min"] for r in withnet),
                              "wake": agreement(r[p + "wake_diff_min"] for r in withnet),
                              "duration": agreement(r[p + "duration_diff_min"] for r in withnet)}
         tot = {k: sum(r[p + k] for r in withnet) for k in
@@ -435,7 +439,8 @@ def report(res: dict[str, Any]) -> str:
         lines.append(f"== Quiet window, {name}: {r['nights_with_network']} nights recorded whole "
                      f"({r['nights_recording_gap']} with a recording gap before this rule's morning), "
                      f"{r['nights_without_quiet_window']} without a quiet window")
-        for k, label in (("onset", "went quiet vs fell asleep"), ("wake", "came back vs woke up"),
+        for k, label in (("onset", "went quiet vs fell asleep"), ("last_use", "last use vs fell asleep"),
+                         ("wake", "came back vs woke up"),
                          ("duration", "length")):
             a = r[k]
             if a:

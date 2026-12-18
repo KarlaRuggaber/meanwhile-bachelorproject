@@ -419,6 +419,10 @@ function Charts({ tl, person, selectedDay, onSelectDay, focus }: {
           {rangeKeys(purpose === "assessment")}
           {baselineKey}
           <span><i className="kdot kdot-night" /> use during the quiet window</span>
+          {days.some((d) => lastUseLater(d.observed)) && (
+            <span title="Short uses after midnight do not end the quiet window. The quiet window is then closer to going to bed, and this line closer to falling asleep.">
+              <i className="key-last-use" /> last use before the long quiet</span>
+          )}
           {!person && <span><i className="key-bar key-bar-diff" /> clearly different from the usual{hasRef ? " or typical" : ""} range</span>}
         </div>
         <QuietWindows tl={tl} days={days} person={person} different={quietDifferent} selectedDay={selectedDay} onSelectDay={onSelectDay} />
@@ -584,13 +588,21 @@ function pctLine(d: Day, key: string): string {
   return t ? `<br/><span style="color:${C.text2}">${t}</span>` : "";
 }
 
-/** Sleep-diary style: one bar per night from going quiet to coming back, with the usual and typical times. */
+/** The last use before the long quiet, when it is later than going quiet (short uses after midnight were merged
+ *  into the quiet window); absent for parents. */
+function lastUseLater(o: Day["observed"] | undefined): o is NonNullable<Day["observed"]> & { last_use: number } {
+  return !!o && o.last_use !== null && o.last_use !== undefined && o.quiet_start !== null && o.last_use > o.quiet_start;
+}
+
+/** Sleep-diary style: one bar per night from going quiet to coming back, with the usual and typical times, and a
+ *  line at the last use before the long quiet (option A of process/QuietWindowOnset.md). */
 function QuietWindows({ tl, days, person, different, selectedDay, onSelectDay }: {
   tl: Timeline; days: Day[]; person: boolean; different: Set<string>; selectedDay: string | null; onSelectDay: (d: string) => void;
 }) {
   const option = useMemo(() => {
     const obs = tl.observed;
-    const bars = days.map((d, i) => [i, d.observed?.quiet_start ?? null, d.observed?.quiet_end ?? null]);
+    const bars = days.map((d, i) => [i, d.observed?.quiet_start ?? null, d.observed?.quiet_end ?? null,
+      lastUseLater(d.observed) ? d.observed.last_use : null]);
     const dots: [number, number][] = [];
     days.forEach((d, i) => {
       const o = d.observed;
@@ -628,6 +640,7 @@ function QuietWindows({ tl, days, person, different, selectedDay, onSelectDay }:
           const head = `<b>${d.weekday} ${fmtDay(d.date)}</b>${different.has(d.date) ? ", clearly different" : ""}`;
           if (o.quiet_start === null) return `${head}<br/>no quiet window found (no data, or no use at all)`;
           return `${head}<br/>went quiet ${fmtClock(o.quiet_start)}${rangeTxt(d, "quiet_start", fmtClock)}${person ? "" : pctLine(d, "quiet_start")}`
+            + (lastUseLater(o) ? `<br/>last use before the long quiet ${fmtClock(o.last_use)}` : "")
             + `<br/>back online ${fmtClock(o.quiet_end)}${rangeTxt(d, "quiet_end", fmtClock)}${person ? "" : pctLine(d, "quiet_end")}`
             + `<br/>quiet for ${fmtHours(o.quiet_hours)}${rangeTxt(d, "quiet_hours", fmtHours)}${person ? "" : pctLine(d, "quiet_hours")}`
             + `<br/>use at night (00–06): ${fmtNum(o.night_minutes, 0)} min`
@@ -643,18 +656,25 @@ function QuietWindows({ tl, days, person, different, selectedDay, onSelectDay }:
         {
           type: "custom", data: bars, encode: { x: 0, y: [1, 2] },
           renderItem: (_: unknown, api: { value: (i: number) => number; coord: (v: number[]) => number[]; size: (v: number[]) => number[] }) => {
-            const i = api.value(0), s = api.value(1), e = api.value(2);
+            const i = api.value(0), s = api.value(1), e = api.value(2), last = api.value(3);
             if (s === null || e === null || Number.isNaN(s) || Number.isNaN(e)) return null;
             const [x, y0] = api.coord([i, s]);
             const [, y1] = api.coord([i, e]);
             const w = api.size([1, 0])[0] * 0.56;
             const isDiff = different.has(days[i].date);
-            return {
+            const bar = {
               type: "rect", shape: { x: x - w / 2, y: y0, width: w, height: y1 - y0, r: 4 },
               style: {
                 fill: i === sel ? C.intensity[3] : C.intensity[0],
                 stroke: isDiff ? C.alert : null, lineWidth: isDiff ? 2 : 0,
               },
+            };
+            if (last === null || last === undefined || Number.isNaN(last)) return bar;
+            const [, yl] = api.coord([i, last]);
+            return {
+              type: "group",
+              children: [bar, { type: "line", shape: { x1: x - w / 2 - 2, y1: yl, x2: x + w / 2 + 2, y2: yl },
+                                style: { stroke: C.ink, lineWidth: 2 } }],
             };
           },
           markArea: mergeMarkAreas(baselineMarkArea(days), u("quiet_start"), u("quiet_end"), ty("quiet_start"), ty("quiet_end")),

@@ -314,6 +314,11 @@ def quiet_window(prev_active: list[bool] | None, active: list[bool] | None) -> d
     The quiet window is the longest such stretch that overlaps 00:00–06:00, so a silent day at work
     or school is not mistaken for the night. None when a needed day has no data, when there was no
     use at all (devices away or off), or when no stretch of at least MIN_QUIET_MIN overlaps the night.
+
+    `last_use`: the last use before the long quiet, i.e. the start of the longest stretch inside the quiet window
+    without any use, short ones included (the later one on a tie). The quiet window is closer to going to bed: short
+    uses after midnight before falling asleep are merged into it. This time is close to falling asleep (checked
+    against a Fitbit, process/QuietWindowOnset.md, option A). The same as quiet_start when nothing was merged.
     """
     if prev_active is None or active is None:
         return None
@@ -349,7 +354,10 @@ def quiet_window(prev_active: list[bool] | None, active: list[bool] | None) -> d
     s0, s1 = max(cands, key=lambda r: r[1] - r[0])
     start = (s0 - offset) * BIN_MIN
     end = (s1 - offset) * BIN_MIN
-    return {"quiet_start": float(start), "quiet_end": float(end), "quiet_hours": (end - start) / 60}
+    inside = [r for r in runs if r[0] >= s0 and r[1] <= s1]
+    long0 = max(inside, key=lambda r: (r[1] - r[0], r[0]))[0]
+    return {"quiet_start": float(start), "quiet_end": float(end), "quiet_hours": (end - start) / 60,
+            "last_use": float((long0 - offset) * BIN_MIN)}
 
 
 def _ddmm(iso: str) -> str:
@@ -642,6 +650,7 @@ def build(days: list[dict[str, Any]], activity: list[dict[str, Any] | None],
             "quiet_start": qw["quiet_start"] if qw else None,
             "quiet_end": qw["quiet_end"] if qw else None,
             "quiet_hours": qw["quiet_hours"] if qw else None,
+            "last_use": qw["last_use"] if qw else None,
             "online_hours": sum(act) * BIN_MIN / 60 if act else None,
             "night_minutes": float(sum(act[: 6 * 60 // BIN_MIN]) * BIN_MIN) if act else None,
             "chat_sessions": _num(m.get("C2_F3_ChatSessionCount")),

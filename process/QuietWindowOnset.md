@@ -1,7 +1,14 @@
 # Quiet window vs. falling asleep: options
 
-Status 18.12.2026: **decided: option A** (Thierry on PR 82). Found by the Fitbit comparison
-(`cmn_frontend/wearable_compare.py`, [Wearables.md](Wearables.md) section 7). Not built yet.
+Status 18.12.2026: **option A, built** (PR 82). Found by the Fitbit comparison
+(`cmn_frontend/wearable_compare.py`, [Wearables.md](Wearables.md) section 7).
+
+Built: `observed.quiet_window` also gives `last_use`, the start of the longest stretch inside the quiet window
+without any use (short ones included); the same as "went quiet" when nothing was merged. The quiet-window chart
+draws it as a dark line across the night's bar and names it in the tooltip ("last use before the long quiet"),
+with a key entry. The person and professionals get it, parents not (`api.PARENT_HIDDEN_OBSERVED`). No usual
+range and no flags: the quiet window, its ranges and its flags are unchanged. `wearable_compare` reports it
+against the Fitbit's sleep onset ("last use vs fell asleep").
 
 ## Thierry's answers (PR 82, 18.12.)
 

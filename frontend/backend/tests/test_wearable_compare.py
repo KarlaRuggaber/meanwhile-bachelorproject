@@ -75,6 +75,8 @@ def test_a_night_that_matches_and_one_with_the_phone_in_bed():
     assert row["portal_waking_episodes"] == 1 and row["portal_waking_episodes_with_use"] == 1
     assert row["portal_use_while_asleep_min"] == 5
     assert row["portal_use_awake_in_period_min"] == 10
+    # the last use before the long quiet: 23:30, the longest stretch is before the waking at 03:00 (option A)
+    assert row["portal_last_use_min"] == -30 and row["portal_last_use_diff_min"] == -10
 
 
 def test_no_network_data_gives_no_quiet_window():
