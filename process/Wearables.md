@@ -86,7 +86,9 @@ asleep" (Detail tab / UI).
 
 ### Read in Google's docs (18.12.)
 
-- Scope: `https://www.googleapis.com/auth/googlehealth.sleep.readonly`.
+- Scope: `https://www.googleapis.com/auth/googlehealth.sleep.readonly`. The Cloud console lists it under
+  **restricted** scopes ("eingeschränkte Bereiche", seen 18.12. while setting up the project): fine in "Testing";
+  publishing may ask for more (section 3).
 - Endpoint: `GET https://health.googleapis.com/v4/users/me/dataTypes/sleep/dataPoints:reconcile`, filtered by
   `sleep.interval.civil_end_time >= "YYYY-MM-DD"` (sleep can only be filtered by its end), at most 25 per page,
   newest first. Google recommends `reconcile` over `list`: it removes duplicates across sources and marks the main
@@ -107,8 +109,7 @@ These come from Google's docs and third-party write-ups and are to be confirmed 
 OAuth 2.0 Playground) and while setting up the consent screen, before any code is written:
 
 - the switch-off of the legacy Fitbit Web API (2 November 2026; Google's pages give no date);
-- the sleep format on a real night of Thierry's (the code follows the documented fields), and whether Google counts
-  the scope as restricted or sensitive;
+- the sleep format on a real night of Thierry's (the code follows the documented fields);
 - what publishing an unverified app asks for: the privacy policy link, and whether its domain must be verified (the
   tailnet address cannot be; see above);
 - that Google accepts the tailnet redirect URI (section 3), which only devices in the tailnet can reach.
