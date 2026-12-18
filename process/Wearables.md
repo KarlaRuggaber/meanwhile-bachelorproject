@@ -238,8 +238,11 @@ packet rule:
   Fitbit, and C4_F5 micro-sessions against the Fitbit's waking episodes 01-07 (Spearman);
 - left out of the summary, each counted: away periods of the care plan; Fitbit sleeps with less than an hour
   between 00:00 and 06:00 (not a night); nights with a gap in the gateway's recording before the devices came back
-  in the morning (one gap over 15 minutes, or over 30 minutes in all; the day records store which 5-minute slots
-  were recorded, `recorded_slots`); and everything, unless the person ticked the research box in My week.
+  in the morning, under each rule (one gap over 15 minutes, or over 30 minutes in all). The day records store
+  which 5-minute slots the gateway recorded for anybody (`recorded_slots`) and which ones the person's devices
+  sent something in (`own_slots`): the ingest only writes a person's file when their devices sent something, so a
+  silent phone is no gap. Nights in which only the person's devices were silent for 2 h or more are kept and
+  counted; and everything, unless the person ticked the research box in My week.
 
 First finding (18.12.): the quiet window often starts before falling asleep, because short phone uses after midnight
 are merged into it. Options for Thierry's review: [QuietWindowOnset.md](QuietWindowOnset.md).

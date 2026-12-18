@@ -144,6 +144,45 @@ def test_a_night_is_judged_by_its_own_hours():
     assert night_recorded({"n_partitions": 288}, {"n_partitions": 164}) == "partial"
 
 
+def mask_of(*gaps):
+    m = ["1"] * 288
+    for a, b in gaps:
+        m[a:b] = ["0"] * (b - a)
+    return "".join(m)
+
+
+def test_the_gap_is_checked_against_each_rules_own_morning():
+    # Thierry's example: light use from 07:00 counts under the person's rule but not under the packet rule, and the
+    # recording stops at 07:30. The person's rule is fine (devices back at 07:00), the packet rule runs into the gap.
+    whole = {"recorded_slots": mask_of()}
+    records = {date(2026, 12, 16): whole, date(2026, 12, 17): {"recorded_slots": mask_of((90, 288))}}
+    own = slots_of([("20:00", "23:30")], [("07:00", "09:00")])
+    packets = slots_of([("20:00", "23:30")], [])
+    status = {"portal": C.network_data(records, date(2026, 12, 17), own)[0],
+              "packets": C.network_data(records, date(2026, 12, 17), packets)[0]}
+    assert status == {"portal": "ok", "packets": "partial"}
+    row = C.compare_night(fitbit("2026-12-17", -20, 410), {"portal": own, "packets": packets}, None, False, status,
+                          C.network_data(records, date(2026, 12, 17))[1])
+    assert row["portal_wake_diff_min"] == 10 and row["packets_network"] is False and row["packets_wake_diff_min"] is None
+    assert row["network_data"] == "ok" and row["packets_network_data"] == "partial"
+
+
+def test_a_silent_phone_is_no_gap_but_is_counted():
+    from cmn_frontend.store import night_mask, night_recorded, recorded_all_day
+    gateway = {"recorded_slots": mask_of(), "own_slots": mask_of()}
+    silent = {"recorded_slots": mask_of(), "own_slots": mask_of((12, 72)), "n_partitions": 228}   # 01:00-06:00
+    assert night_recorded(gateway, silent) == "ok" and recorded_all_day(silent)       # the gateway recorded
+    assert not recorded_all_day({"n_partitions": 228})                                 # the old count: a gap
+    # devices away from the network until 13:25 (or for most of the day): partial, though the gateway recorded
+    assert not recorded_all_day({"recorded_slots": mask_of(), "own_slots": mask_of((0, 161))})
+    assert recorded_all_day({"recorded_slots": mask_of(), "own_slots": mask_of((0, 96), (150, 170))})  # night, 1h40
+    assert not recorded_all_day({"recorded_slots": mask_of((200, 288)), "own_slots": mask_of((200, 288))})  # today
+    slots = slots_of([("20:00", "23:30")], [("07:00", "09:00")])
+    row = C.compare_night(fitbit("2026-12-17", -20, 410), {"portal": slots}, None, False, "ok",
+                          night_mask(gateway, silent), night_mask(gateway, silent, key="own_slots"))
+    assert row["devices_silent_max_min"] == 300 and row["portal_quiet_start_min"] == -30
+
+
 def test_compare_leaves_out_away_periods_unrecorded_hours_and_sleeps_outside_the_night(tmp_path):
     s = make_run(tmp_path)
     p = Profile(id="thierry", name="Thierry", source="gw_thierry_a")

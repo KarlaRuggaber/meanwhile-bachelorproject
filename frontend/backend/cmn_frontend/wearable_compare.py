@@ -23,12 +23,21 @@ Left out of the summary (review of PR 82), each counted in the report:
   week, nothing is compared at all (NotAgreed);
 - away periods of the care plan;
 - nights with a gap in the gateway's recording (one over 15 minutes, or over 30 minutes in all) between 18:00
-  and the end of the quiet window, when the devices came back (store.night_recorded and night_mask, by the recorded
-  5-minute slots of both days): a missing hour would count as "quiet", and the day still running has no morning
-  yet. A gap after the devices came back changes neither the quiet window nor C4; its slots are left out of the
-  slot counts. Records from before the recorded slots were stored: both days have to be recorded whole;
+  and the end of the quiet window, when the devices came back (store.night_recorded and night_mask, by the slots
+  the gateway recorded for anybody on both days): a missing hour would count as "quiet", and the day still running
+  has no morning yet. Checked per rule against that rule's own quiet window; C4 goes with the person's rule. A gap
+  after the devices came back changes neither the quiet window nor C4; its slots are left out of the slot counts.
+  Records from before the recorded slots were stored: both days have to be recorded whole.
+
 - Fitbit sleeps that are not a night: less than NIGHT_OVERLAP_MIN of them between 00:00 and 06:00 (an evening doze,
-  a watch that was charging overnight and only caught the evening). A single person: a case study, not a validation study. The Fitbit's sleep
+  a watch that was charging overnight and only caught the evening).
+
+Counted but kept: nights in which only the person's devices sent nothing for SILENT_FLAG_MIN or more before the
+quiet window ended, while the gateway recorded others (`devices_silent_max_min`). That is a phone in airplane mode
+or just silent, which is what the quiet window is about, but it is also devices away from the network (the
+person away from home with the VPN off): the network cannot tell the two apart (review of PR 82).
+
+A single person: a case study, not a validation study. The Fitbit's sleep
 is itself an estimate (consumer wearables tend to miss short times awake).
 
     python -m cmn_frontend.wearable_compare --profile thierry [--first YYYY-MM-DD] [--last YYYY-MM-DD]
@@ -63,6 +72,7 @@ EPISODE_MARGIN = BIN                                  # device use up to one slo
 MICRO_HOURS = (60, 7 * 60)                            # C4_F5 counts 01:00-06:59
 NIGHT_CORE = (0, 6 * 60)                              # the night a quiet window has to overlap (observed.quiet_window)
 NIGHT_OVERLAP_MIN = 60                                # a Fitbit sleep with less of it in NIGHT_CORE is no night
+SILENT_FLAG_MIN = 120                                 # counted: the person's devices silent this long before morning
 
 
 class NotAgreed(Exception):
@@ -181,17 +191,36 @@ def recorded_until_morning(slots: list[bool] | None, recorded: list[bool]) -> bo
     return gaps_ok(recorded[:end])
 
 
+def silent_max_min(own: list[bool] | None, recorded: list[bool] | None, slots: list[bool] | None) -> int | None:
+    """The longest stretch, in minutes, in which the gateway recorded but the person's devices sent nothing, from
+    18:00 until the quiet window ended (`slots`: the person's rule; to 14:00 without a quiet window)."""
+    if own is None or recorded is None:
+        return None
+    qw = quiet_of(slots) if slots is not None else None
+    end = N_BINS if not qw else min(N_BINS, math.ceil((qw["quiet_end"] - WIN_FROM) / BIN))
+    run = longest = 0
+    for i in range(end):
+        run = run + 1 if recorded[i] and not own[i] else 0
+        longest = max(longest, run)
+    return longest * BIN
+
+
 def compare_night(night: dict[str, Any], slots_by_rule: dict[str, list[bool] | None],
-                  rec: dict[str, Any] | None, away: bool, network: str = "ok",
-                  recorded: list[bool] | None = None) -> dict[str, Any]:
+                  rec: dict[str, Any] | None, away: bool, network: str | dict[str, str] = "ok",
+                  recorded: list[bool] | None = None, own: list[bool] | None = None) -> dict[str, Any]:
     """One row: the Fitbit's night, and per rule the quiet window and the slot agreement; the C4 values.
-    `network`: "ok", "missing" (no record of one of the two days) or "partial" (a recording gap): the network
-    side and C4 only for "ok"."""
-    if network != "ok":
-        slots_by_rule = {k: None for k in slots_by_rule}
+    `network` (one for all rules, or per rule): "ok", "missing" (no record of one of the two days) or "partial"
+    (a recording gap before that rule's quiet window ended): the network side only for "ok"; C4 with the first
+    rule's (the person's). `recorded`, `own`: the slots the gateway recorded, and the person's own partitions."""
+    net = network if isinstance(network, dict) else {k: network for k in slots_by_rule}
+    first = net.get("portal", next(iter(net.values()), "ok"))
+    silent = silent_max_min(own, recorded, slots_by_rule.get("portal"))
+    slots_by_rule = {k: (v if net.get(k, first) == "ok" else None) for k, v in slots_by_rule.items()}
+    if first != "ok":
         rec = None
     row: dict[str, Any] = {
-        "date": night["date"], "away": away, "outside_night": not is_night(night), "network_data": network,
+        "date": night["date"], "away": away, "outside_night": not is_night(night), "network_data": first,
+        "devices_silent_max_min": silent if first == "ok" else None,
         "fitbit_onset_min": night["start_min"], "fitbit_wake_min": night["end_min"],
         "fitbit_period_min": night.get("minutes_in_sleep_period") or round(night["end_min"] - night["start_min"]),
         "fitbit_asleep_min": night.get("minutes_asleep"), "fitbit_awake_min": night.get("minutes_awake"),
@@ -201,6 +230,7 @@ def compare_night(night: dict[str, Any], slots_by_rule: dict[str, list[bool] | N
         qw = quiet_of(slots) if slots is not None else None
         p = f"{rule}_"
         row[p + "network"] = slots is not None
+        row[p + "network_data"] = net.get(rule, first)
         row[p + "quiet_start_min"] = qw["quiet_start"] if qw else None
         row[p + "quiet_end_min"] = qw["quiet_end"] if qw else None
         row[p + "onset_diff_min"] = _diff(row[p + "quiet_start_min"], night["start_min"])
@@ -239,7 +269,7 @@ def _night_slots_by_date(records: list[tuple[date, dict[str, Any]]], rules: dict
 def network_data(rec_by_date: dict[date, dict[str, Any]], d: date, slots: list[bool] | None = None
                  ) -> tuple[str, list[bool] | None]:
     """Whether the gateway recorded the night that ends on `d`: ("ok" | "partial" | "missing", recorded per slot
-    or None). A night with a gap only after the devices came back (`slots`: the person's rule) is "ok"."""
+    or None). A night with a gap only after the devices came back under a rule (`slots`) is "ok" for that rule."""
     prev, cur = rec_by_date.get(d - timedelta(days=1)), rec_by_date.get(d)
     hours = (observed.NIGHT_FROM_HOUR, observed.NIGHT_TO_HOUR)
     status, mask = night_recorded(prev, cur, *hours), night_mask(prev, cur, *hours)
@@ -268,9 +298,13 @@ def compare(profile: Profile, settings: Settings, first: str | None = None, last
     rows = []
     for n in nights:
         d = date.fromisoformat(n["date"])
-        status, mask = network_data(rec_by_date, d, slots["portal"].get(d))
-        rows.append(compare_night(n, {name: slots[name].get(d) for name in rules}, rec_by_date.get(d),
-                                  care_mod.day_type(None, away, n["date"]) == "away_period", status, mask))
+        by_rule = {name: slots[name].get(d) for name in rules}
+        status = {name: network_data(rec_by_date, d, by_rule[name])[0] for name in rules}
+        mask = network_data(rec_by_date, d)[1]
+        own_mask = night_mask(rec_by_date.get(d - timedelta(days=1)), rec_by_date.get(d),
+                              observed.NIGHT_FROM_HOUR, observed.NIGHT_TO_HOUR, key="own_slots")
+        rows.append(compare_night(n, by_rule, rec_by_date.get(d),
+                                  care_mod.day_type(None, away, n["date"]) == "away_period", status, mask, own_mask))
     return {"profile": profile.id,
             "rules": {k: {"rule": v["rule"], "applied": v.get("applied"), "cutoff": v["cutoff"]} for k, v in rules.items()},
             "nights": rows, "summary": summarize(rows, list(rules))}
@@ -329,11 +363,14 @@ def summarize(rows: list[dict[str, Any]], rules: list[str]) -> dict[str, Any]:
     out: dict[str, Any] = {"nights_fitbit": len(rows), "nights_away": sum(1 for r in rows if r["away"]),
                            "sleeps_outside_night": sum(1 for r in rows if r["outside_night"] and not r["away"]),
                            "nights_partial": sum(1 for r in used if r["network_data"] == "partial"),
-                           "nights_missing": sum(1 for r in used if r["network_data"] == "missing")}
+                           "nights_missing": sum(1 for r in used if r["network_data"] == "missing"),
+                           "nights_devices_silent": sum(1 for r in used if (r["devices_silent_max_min"] or 0)
+                                                        >= SILENT_FLAG_MIN)}
     for rule in rules:
         p = f"{rule}_"
         withnet = [r for r in used if r[p + "network"]]
         s: dict[str, Any] = {"nights_with_network": len(withnet),
+                             "nights_recording_gap": sum(1 for r in used if r[p + "network_data"] == "partial"),
                              "nights_without_quiet_window": sum(1 for r in withnet if r[p + "quiet_start_min"] is None),
                              "onset": agreement(r[p + "onset_diff_min"] for r in withnet),
                              "wake": agreement(r[p + "wake_diff_min"] for r in withnet),
@@ -388,12 +425,15 @@ def report(res: dict[str, Any]) -> str:
              f"{s['nights_partial']} with a gap in the gateway's recording before the devices came back "
              f"(one over {NIGHT_MAX_GAP_SLOTS * 5} min or more in all), "
              f"{s['nights_missing']} without network data.",
+             f"Kept, but the person's devices sent nothing for {SILENT_FLAG_MIN // 60} h or more before the morning while "
+             f"the gateway recorded (silent, or away from the network): {s['nights_devices_silent']}.",
              "Differences: network minus Fitbit, in minutes (positive: the devices went quiet / came back later).", ""]
     for rule in ("portal", "packets"):
         r, info = s[rule], res["rules"][rule]
         name = ("the person's rule" if rule == "portal" else "packet rule") + f" (applied: {info['applied']}"
         name += f", cutoff {info['cutoff']})" if info["applied"] == "orgs" else ")"
-        lines.append(f"== Quiet window, {name}: {r['nights_with_network']} nights recorded whole, "
+        lines.append(f"== Quiet window, {name}: {r['nights_with_network']} nights recorded whole "
+                     f"({r['nights_recording_gap']} with a recording gap before this rule's morning), "
                      f"{r['nights_without_quiet_window']} without a quiet window")
         for k, label in (("onset", "went quiet vs fell asleep"), ("wake", "came back vs woke up"),
                          ("duration", "length")):
@@ -433,7 +473,9 @@ def report(res: dict[str, Any]) -> str:
                      f"{_hm(r['c4_onset_min'])}/{_hm(r['c4_wake_min'])}     "
                      + (f"{r.get('portal_waking_episodes_with_use', '–')}/{r.get('portal_waking_episodes', '–')}")
                      + ("  away" if r["away"] else "") + ("  not a night" if r["outside_night"] else "")
-                     + {"ok": "", "missing": "  no network data", "partial": "  recording gap"}[r["network_data"]])
+                     + {"ok": "", "missing": "  no network data", "partial": "  recording gap"}[r["network_data"]]
+                     + (f"  devices silent {_hm(r['devices_silent_max_min'])} h"
+                        if (r["devices_silent_max_min"] or 0) >= SILENT_FLAG_MIN else ""))
     return "\n".join(lines)
 
 

@@ -65,6 +65,17 @@ def test_records_from_before_get_their_recorded_slots_without_a_recomputation(ru
     assert store.load(DS, date(2026, 11, 8))["recorded_slots"] == want
 
 
+def test_recorded_slots_are_the_gateways_own_slots_the_persons(tmp_path):
+    s = make_run(tmp_path)
+    other = s.processed_dir / "gw_other"
+    other.mkdir()
+    (other / "gw_other__20261108_0300.parquet").write_bytes(b"")     # somebody else's traffic at 03:00
+    export_dataset(DS, s)
+    rec = DayStore(s.cache_dir).load(DS, date(2026, 11, 8))
+    assert rec["own_slots"].count("1") == 3 and rec["own_slots"][36] == "0"
+    assert rec["recorded_slots"].count("1") == 4 and rec["recorded_slots"][36] == "1"
+
+
 def test_ip_cache_does_not_change_results(run):
     from cmn_frontend import daily
     from cmn_frontend.store import history_frame

@@ -32,21 +32,44 @@ def code_version(app_dir: Path) -> str:
     return h.hexdigest()[:12]
 
 
-DAY_PARTITIONS = 24 * 12            # the gateway writes a partition every 5 minutes, also while a person's devices are quiet
+# 5-minute slots of a day. The ingest writes a partition file per person and slot only when that person's devices
+# sent something (tapingest.process_batch buckets per packet): a slot without a file of the person is either a gap
+# in the recording or the person's devices being silent. Whether the gateway recorded a slot is told by the files
+# of all people together (recorded_slots; review of PR 82).
+DAY_PARTITIONS = 24 * 12
 RECORDED_SHARE = 0.9                # at most about 2.4 h of a day missing
 
 
-def recorded_all_day(rec: dict[str, Any]) -> bool:
-    """The gateway recorded (nearly) the whole day: by its partitions, not by the person's packets, so a phone in
-    airplane mode at night does not make a day partial (review of PR 74)."""
-    n = rec.get("n_partitions")
-    return isinstance(n, int) and n >= RECORDED_SHARE * DAY_PARTITIONS
+NIGHT_SILENCE_SLOTS = 10 * 12      # one stretch this long without the person's devices is a night with the phone off
 
+
+def recorded_all_day(rec: dict[str, Any]) -> bool:
+    """The day was recorded (nearly) whole for this person: the gateway recorded at least RECORDED_SHARE of the day
+    (`recorded_slots`, anybody's partitions), and the person's devices were missing at most the rest of it while
+    the gateway recorded (`own_slots`), not counting one stretch of up to NIGHT_SILENCE_SLOTS: a phone in airplane
+    mode at night does not make a day partial (review of PR 74), devices away from the network for most of the day
+    do (review of PR 82). Records from before the slots were stored fall back to the person's own partitions
+    (stricter: a silent night counts as a gap)."""
+    g, o = rec.get("recorded_slots"), rec.get("own_slots")
+    if not (isinstance(g, str) and isinstance(o, str) and len(g) == len(o) == DAY_PARTITIONS):
+        n = rec.get("n_partitions")
+        return isinstance(n, int) and n >= RECORDED_SHARE * DAY_PARTITIONS
+    if g.count("1") < RECORDED_SHARE * DAY_PARTITIONS:
+        return False
+    run = longest = missing = 0
+    for gi, oi in zip(g, o):
+        m = gi == "1" and oi == "0"
+        run = run + 1 if m else 0
+        longest = max(longest, run)
+        missing += m
+    return missing - min(longest, NIGHT_SILENCE_SLOTS) <= (1 - RECORDED_SHARE) * DAY_PARTITIONS
 
 
 def recorded_slots(starts: Iterable[Any]) -> str:
-    """Which 5-minute slots of a day the gateway recorded, from its partitions' start times: 288 characters,
-    "1" recorded, "0" not (a gap: the gateway down, the VPN off, or the day still running)."""
+    """Which 5-minute slots of a day have a partition, from the partitions' start times: 288 characters, "1" yes,
+    "0" no. Of all people's partitions: the slots the gateway recorded (`recorded_slots` of a day record; "0" is a
+    gap: the gateway down, or the day still running). Of the person's own: `own_slots` ("0" can also be a silent
+    phone, or devices away from the network)."""
     out = ["0"] * DAY_PARTITIONS
     for t in starts:
         if t is not None:
@@ -83,9 +106,10 @@ def night_recorded(prev: dict[str, Any] | None, cur: dict[str, Any] | None,
 
 
 def night_mask(prev: dict[str, Any] | None, cur: dict[str, Any] | None,
-               from_hour: int = 18, to_hour: int = 14) -> list[bool] | None:
-    """Recorded per 5-minute slot of the night from `from_hour` to `to_hour`; None without the recorded slots."""
-    a, b = (prev or {}).get("recorded_slots"), (cur or {}).get("recorded_slots")
+               from_hour: int = 18, to_hour: int = 14, key: str = "recorded_slots") -> list[bool] | None:
+    """`key` ("recorded_slots" or "own_slots") per 5-minute slot of the night from `from_hour` to `to_hour`; None
+    without it."""
+    a, b = (prev or {}).get(key), (cur or {}).get(key)
     if not (isinstance(a, str) and isinstance(b, str) and len(a) == len(b) == DAY_PARTITIONS):
         return None
     return [c == "1" for c in a[from_hour * 12:] + b[:to_hour * 12]]
