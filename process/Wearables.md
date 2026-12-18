@@ -238,6 +238,9 @@ packet rule:
   Fitbit, and C4_F5 micro-sessions against the Fitbit's waking episodes 01-07 (Spearman);
 - away periods of the care plan and nights without network data on both days are left out of the summary.
 
+First finding (18.12.): the quiet window often starts before falling asleep, because short phone uses after midnight
+are merged into it. Options for Thierry's review: [QuietWindowOnset.md](QuietWindowOnset.md).
+
 The original plan for this step:
 
 - An evaluation script, e.g. `evaluation/wearable_compare.py`, for Thierry's nights. It compares the quiet window
