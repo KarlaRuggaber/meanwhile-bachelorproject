@@ -1,0 +1,113 @@
+{
+  "C1": {
+    "F1_DistinctSocial": {
+      "w": 0.25,
+      "bom": "",
+      "mf": {
+        "type": "tri",
+        "lo": -1e+30,
+        "mid": 11.0,
+        "hi": 14.0,
+        "invert": false
+      }
+    },
+    "F4_DownUpRatio": {
+      "w": 0.2,
+      "bom": "",
+      "mf": {
+        "type": "tri",
+        "lo": 3.0,
+        "mid": 12.0,
+        "hi": 12.0,
+        "invert": false
+      }
+    },
+    "F6_Fano": {
+      "w": 0.1,
+      "bom": "",
+      "mf": {
+        "type": "tri",
+        "lo": 100.0,
+        "mid": 1000.0,
+        "hi": 1000.0,
+        "invert": false
+      }
+    },
+    "F7_HourlyCV": {
+      "w": 0.1,
+      "bom": "",
+      "mf": {
+        "type": "tri",
+        "lo": 0.6,
+        "mid": 3.0,
+        "hi": 3.0,
+        "invert": false
+      }
+    },
+    "F8_NightDayRatioPkts": {
+      "w": 0.35,
+      "bom": "",
+      "mf": {
+        "type": "tri",
+        "lo": 0.2,
+        "mid": 1.0,
+        "hi": 1.0,
+        "invert": false
+      }
+    }
+  },
+  "C4": {
+    "C4_F1_OnsetDelayFrom2200Min": {
+      "w": 0.47,
+      "bom": "",
+      "mf": {
+        "type": "tri",
+        "lo": 151.124,
+        "mid": 201.191,
+        "hi": 1e+30,
+        "invert": false
+      }
+    },
+    "C4_F4_SleepDurationZAbs30d": {
+      "w": 0.27,
+      "bom": "",
+      "mf": {
+        "type": "tri",
+        "lo": 0.81338,
+        "mid": 1.52115,
+        "hi": 1e+30,
+        "invert": false
+      }
+    },
+    "C4_F7_DaytimeIdleRatio0818": {
+      "w": 0.06,
+      "bom": "",
+      "mf": {
+        "type": "tri",
+        "lo": 0.750309,
+        "mid": 1.0,
+        "hi": 1e+30,
+        "invert": false
+      }
+    },
+    "C4_F8_NightDayTrafficRatioBytes": {
+      "w": 0.2,
+      "bom": "",
+      "mf": {
+        "type": "tri",
+        "lo": 0.147765,
+        "mid": 0.809281,
+        "hi": 1e+30,
+        "invert": false
+      }
+    }
+  },
+  "_calibration": {
+    "doc": "profiles/thesis-alignment.md \u00a74; evaluation/evaluation/calibrate.py",
+    "rule": "median-p90",
+    "source": "pooled baseline: gw_insomnia_a, gw_mdd_suicidality_a, gw_social_anxiety_a",
+    "baseline_days": 42,
+    "left_out": [],
+    "note": "real people only (not the scripted personas): C4 without C4_F2 and C4_F5, C1 with a new F1_DistinctSocial band; see calibrate.py scope people"
+  }
+}

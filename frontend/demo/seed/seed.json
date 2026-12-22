@@ -1,0 +1,123 @@
+{
+  "_about": "Seed for the demo snapshot (process/DemoPortal.md, section 3). Ben, Maria and Carl are scripted personas: this care plan and these notes are written for the demo from profiles/tier2-clinical/, not taken from any person. snapshot.py saves them through the API as the demo clinician, so they pass the same validation as in the portal.",
+  "logins": {
+    "demo-clinician": {"role": "multi", "profiles": ["ben", "maria", "carl"], "professional": true,
+                       "label": "Clinician", "sees": "Ben, Maria and Carl: flags, the DSM-5 model, care plans and notes"},
+    "ben": {"role": "single", "profiles": ["ben"], "label": "Ben", "sees": "his own view: daily rhythm and usual days, no diagnosis or criteria"},
+    "maria": {"role": "single", "profiles": ["maria"], "label": "Maria", "sees": "her own view: daily rhythm and usual days, no diagnosis, criteria or crisis sites"},
+    "carl": {"role": "single", "profiles": ["carl"], "label": "Carl", "sees": "his own view: daily rhythm and usual days, no diagnosis or criteria"}
+  },
+  "care": {
+    "ben": {
+      "routine": {
+        "week": {
+          "mon": {"am": "away", "pm": "away"}, "tue": {"am": "away", "pm": "away"},
+          "wed": {"am": "away", "pm": "away"}, "thu": {"am": "away", "pm": "away"},
+          "fri": {"am": "away", "pm": "away"}, "sat": {"am": "free", "pm": "free"},
+          "sun": {"am": "free", "pm": "free"}
+        },
+        "away_from": "08:00", "away_to": "17:30", "bedtime": "23:00", "wake": "06:45",
+        "bedtime_free": "23:30", "wake_free": "08:30",
+        "devices": [
+          {"id": "benphone", "name": "iPhone", "kind": "phone", "ip": "10.42.1.21"},
+          {"id": "benlaptop", "name": "Laptop", "kind": "laptop", "ip": "10.42.1.22"}
+        ],
+        "note": "Office job, five days a week."
+      },
+      "away_periods": [],
+      "clinical": {
+        "purpose": "assessment", "change_flags": null,
+        "history": "Referred by his GP for trouble falling asleep over the last two months. Works full time in an office. No earlier psychiatric treatment.",
+        "concerns": "Lies awake for a long time, picks up his phone during the night, feels tired at work the next day.",
+        "treatment": "None yet. Sleep diary planned; the network overview is used alongside it during the assessment.",
+        "criteria": ["C4"],
+        "focus": {
+          "later_nights": {"enabled": true, "sensitivity": "strict"},
+          "night_use": {"enabled": true, "sensitivity": "strict"},
+          "shorter_quiet": {"enabled": true, "sensitivity": "standard"},
+          "irregular_nights": {"enabled": true, "sensitivity": "standard"}
+        },
+        "normals": {}
+      }
+    },
+    "maria": {
+      "routine": {
+        "week": {
+          "mon": {"am": "away", "pm": "home"}, "tue": {"am": "away", "pm": "away"},
+          "wed": {"am": "away", "pm": "home"}, "thu": {"am": "away", "pm": "away"},
+          "fri": {"am": "home", "pm": "free"}, "sat": {"am": "free", "pm": "free"},
+          "sun": {"am": "free", "pm": "free"}
+        },
+        "away_from": "08:30", "away_to": "16:00", "bedtime": "00:00", "wake": "07:30",
+        "bedtime_free": "00:30", "wake_free": "09:30",
+        "devices": [
+          {"id": "mariaphone", "name": "Phone", "kind": "phone", "ip": "10.42.1.31"},
+          {"id": "marialaptop", "name": "Laptop for university", "kind": "laptop", "ip": "10.42.1.32"}
+        ],
+        "note": "Studies; lectures most mornings, library on Tuesdays and Thursdays."
+      },
+      "away_periods": [],
+      "clinical": {
+        "purpose": "treatment", "change_flags": null,
+        "history": "Second depressive episode, first one two years ago. Started outpatient treatment in early November after withdrawing from friends and missing lectures.",
+        "concerns": "Low mood, sleeps badly and wakes early, has stopped meeting friends. Passive thoughts of death mentioned at intake; safety plan agreed.",
+        "treatment": "Weekly psychotherapy, antidepressant started 10.11. Safety plan with the crisis line numbers.",
+        "criteria": ["C1", "C2", "C4", "C8", "C9"],
+        "focus": {
+          "later_nights": {"enabled": true, "sensitivity": "standard"},
+          "irregular_nights": {"enabled": true, "sensitivity": "standard"},
+          "less_use": {"enabled": true, "sensitivity": "strict"},
+          "fewer_chats": {"enabled": true, "sensitivity": "strict"},
+          "fewer_sites": {"enabled": true, "sensitivity": "standard"}
+        },
+        "normals": {}
+      }
+    },
+    "carl": {
+      "routine": {
+        "week": {
+          "mon": {"am": "away", "pm": "away"}, "tue": {"am": "away", "pm": "home"},
+          "wed": {"am": "away", "pm": "away"}, "thu": {"am": "home", "pm": "home"},
+          "fri": {"am": "away", "pm": "free"}, "sat": {"am": "free", "pm": "free"},
+          "sun": {"am": "free", "pm": "free"}
+        },
+        "away_from": "08:15", "away_to": "17:00", "bedtime": "00:30", "wake": "07:45",
+        "bedtime_free": "01:00", "wake_free": "10:00",
+        "devices": [
+          {"id": "carlphone", "name": "Phone", "kind": "phone", "ip": "10.42.1.41"},
+          {"id": "carllaptop", "name": "Laptop", "kind": "laptop", "ip": "10.42.1.42"}
+        ],
+        "note": "Student; goes out with friends on Friday and Saturday evenings."
+      },
+      "away_periods": [],
+      "clinical": {
+        "purpose": "assessment", "change_flags": null,
+        "history": "Referred by the university counselling service. Avoids seminars where he has to speak and has started cancelling evenings with friends.",
+        "concerns": "Fewer calls and video meetings, evenings out replaced by time alone at home.",
+        "treatment": "None yet. Assessment for social anxiety; CBT group offered.",
+        "criteria": [],
+        "focus": {
+          "fewer_calls": {"enabled": true, "sensitivity": "strict"},
+          "fewer_chats": {"enabled": true, "sensitivity": "standard"},
+          "more_use": {"enabled": true, "sensitivity": "standard"}
+        },
+        "normals": {}
+      }
+    }
+  },
+  "notes": {
+    "ben": [
+      {"date": "2026-11-03", "text": "Intake. Sleep diary handed out; Ben agrees to the network overview for four weeks."},
+      {"date": "2026-11-12", "text": "Phone call: says he was awake for hours on two nights this week and checked his phone."}
+    ],
+    "maria": [
+      {"date": "2026-11-05", "text": "Intake. Safety plan agreed, crisis numbers saved in her phone."},
+      {"date": "2026-11-10", "text": "Antidepressant started."},
+      {"date": "2026-11-14", "text": "Session: mood very low, has not been to lectures this week. Safety plan reviewed."}
+    ],
+    "carl": [
+      {"date": "2026-11-04", "text": "First appointment. Describes avoiding group work and calls."},
+      {"date": "2026-11-16", "text": "Cancelled his evening with friends again; spent the weekend at home."}
+    ]
+  }
+}

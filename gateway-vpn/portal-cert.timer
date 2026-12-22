@@ -1,0 +1,12 @@
+# Weekly renewal of the portal's certificate for the VPN side (portal-cert.service). A run missed while the HP was off
+# is made up at the next start. To /etc/systemd/system/, then systemctl enable --now portal-cert.timer.
+[Unit]
+Description=Weekly renewal of the results portal's certificate for the study VPN
+
+[Timer]
+OnCalendar=Mon *-*-* 04:20:00
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

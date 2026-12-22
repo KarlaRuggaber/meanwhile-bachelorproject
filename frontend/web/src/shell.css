@@ -1,0 +1,363 @@
+/* App shell (T3): app bar, person picker, tab icons, assistant answer controls.
+   Loaded before styles.css (imported from App.tsx), so rules that override styles.css use a
+   parent selector. Colours only from the tokens in styles.css; red only for the alert icon. */
+
+.about-line { color: var(--muted); }
+
+/* ---- person picker ---- */
+.person-picker { position: relative; display: flex; align-items: center; gap: 8px; }
+.pp-label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text2); }
+.pp-trigger { display: flex; align-items: center; gap: 10px; min-width: 260px; max-width: 380px; padding: 6px 12px;
+  border: 1px solid var(--ink); border-radius: 12px; background: #fff; font: inherit; cursor: pointer; text-align: left; color: var(--text); }
+.pp-trigger:hover { background: var(--beige-faint); }
+.pp-trigger:focus-visible { outline: 2px solid var(--beige); outline-offset: 1px; }
+.pp-current { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.pp-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-sub { font-size: 11.5px; color: var(--text2); }
+.pp-chevron { color: var(--text2); font-size: 12px; }
+.pp-pop { position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: min(420px, calc(100vw - 32px));
+  background: #fff; border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 28px rgba(38,38,38,0.16);
+  padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.pp-search { font: inherit; padding: 8px 12px; border: 1px solid var(--border); border-radius: 99px; }
+.pp-search:focus { outline: 2px solid var(--beige); border-color: var(--ink); }
+.pp-filter { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text2); }
+.pp-list { list-style: none; margin: 0; padding: 0; max-height: min(420px, 60vh); overflow-y: auto; }
+.pp-option { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
+.pp-option.is-active { background: var(--beige-soft); }
+.pp-option.is-selected { box-shadow: inset 3px 0 0 var(--ink); }
+.pp-empty, .pp-count { margin: 0 4px; }
+.pp-marker { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.pp-flags { font-size: 11.5px; padding: 1px 8px; border-radius: 99px; background: #f1ede8; color: var(--text2); white-space: nowrap; }
+.pp-alert { display: inline-flex; color: var(--alert); }
+
+
+/* ---- assistant ---- */
+.assistant-tab-icon .icon { width: 14px; height: 14px; }
+/* the orb: decorative mark, grey ink on white (theme pinned to light) */
+.assistant-orb { display: inline-flex; flex: none; line-height: 0; }
+.assistant-orb canvas { display: block; }
+.assistant-tab-icon .assistant-orb { transform: scale(0.58); }   /* the 32 orb, shrunk into the 22px circle */
+.drawer-head-orb { margin-top: 2px; }
+.drawer-head-text { flex: 1; min-width: 0; }
+.drawer-actions { flex: none; display: flex; align-items: center; gap: 6px; }
+.drawer-icon-btn { width: 32px; height: 32px; border-radius: 50%; border: 1px solid transparent; background: none; color: var(--text2);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.drawer-icon-btn:hover:not(:disabled) { border-color: var(--border); background: var(--beige-faint); color: var(--ink); }
+.drawer-icon-btn:disabled { opacity: 0.35; cursor: default; }
+.drawer-icon-btn:focus-visible { outline: 2px solid var(--beige); outline-offset: 1px; }
+.composing { display: flex; align-items: flex-start; gap: 8px; padding: 4px 2px; }
+.composing > :first-child { flex: none; margin-top: -1px; }
+.composing-text { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--text2); }
+.composing-hint { animation: composing-in 400ms ease both; }
+@keyframes composing-in { from { opacity: 0; } to { opacity: 1; } }
+.empty-state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 0 6px; text-align: center; }
+.empty-greeting { margin: 0; font-family: var(--serif); font-size: 16px; color: var(--ink); }
+.stream-orb { display: flex; margin-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .composing-hint { animation: none; } }
+/* suggestions: calm, short, text-like; no pill border */
+.assistant-drawer .suggestions { gap: 4px; }
+.assistant-drawer button.suggestion { border: none; background: var(--beige-faint); color: var(--text2); border-radius: 8px;
+  padding: 5px 10px; font-size: 12.5px; }
+.assistant-drawer button.suggestion:hover:not(:disabled) { background: var(--beige-soft); color: var(--ink); }
+.answer-controls { display: flex; flex-direction: column; gap: 6px; margin: -2px 0 4px; }
+.answer-length { display: flex; gap: 4px; }
+.answer-length .btn { padding: 2px 10px; border: 1px solid var(--border); }
+.answer-length .btn:hover { border-color: var(--ink); }
+
+/* "care plan incomplete" is a to-do, not an alert: neutral dot (red is for alerts only) */
+.appbar .tab-dot { background: var(--text2); margin-left: 0; vertical-align: baseline; }
+
+/* ---- "Based on" under an answer (shadcn Badge, Collapsible, Tooltip) ---- */
+.answer-sources { align-self: flex-start; max-width: 100%; margin: -2px 0 2px; }
+.answer-sources button { font-family: inherit; }
+.answer-sources-label { font-size: 12px; color: var(--text2); }
+.answer-sources-rows { margin: 6px 0 0; padding: 8px 10px; list-style: none; border-radius: 8px; background: var(--beige-faint);
+  font-size: 12px; line-height: 1.5; color: var(--text2); display: flex; flex-direction: column; gap: 4px; }
+
+/* ---- app bar: wordmark, section links, person picker, account; sticky under the drawer (z 20) ---- */
+.appbar { position: sticky; top: 0; z-index: 15; display: flex; flex-wrap: nowrap; align-items: stretch; gap: 0 20px; min-height: 56px;
+  margin: -28px 0 0; padding: 0; }
+/* Full-bleed background and rule although .page is centred and max 1320px wide. Drawn with a spread
+   box-shadow clipped to the bar's height: shadows add no scrollable width, so phones do not zoom out. */
+.appbar::before, .appbar::after { content: ""; position: absolute; z-index: -1; left: 0; right: 0; clip-path: inset(0 -100vmax); }
+.appbar::before { top: 0; bottom: 0; background: rgba(255,255,255,0.92); box-shadow: 0 0 0 100vmax rgba(255,255,255,0.92);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.appbar::after { bottom: 0; height: 1px; background: var(--ink); box-shadow: 0 0 0 100vmax var(--ink); }
+.appbar-brand { align-self: center; font: inherit; font-family: var(--serif); font-size: 22px; line-height: 1; letter-spacing: -0.005em;
+  color: var(--ink); background: none; border: 0; padding: 4px 2px; margin: 0; cursor: pointer; border-radius: 6px; flex: none; }
+.appbar-nav { flex: 1 1 auto; min-width: 0; display: flex; align-items: stretch; }
+.appbar-tabs { display: flex; align-items: stretch; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.appbar-tabs::-webkit-scrollbar { display: none; }
+.appbar-tab { position: relative; display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 0 12px;
+  font: inherit; font-family: var(--sans); font-size: 14px; color: var(--text2); background: none; border: 0; cursor: pointer; white-space: nowrap; }
+.appbar-tab:hover { color: var(--ink); }
+.appbar-tab.active { color: var(--ink); font-weight: 700; box-shadow: inset 0 -2px 0 var(--ink); }
+.appbar-settings { align-items: center; gap: 14px; }
+.appbar-back { font: inherit; font-size: 14px; color: var(--text2); background: none; border: 0; padding: 4px 6px; cursor: pointer; border-radius: 6px; }
+.appbar-back:hover { color: var(--ink); }
+.appbar-state { font-size: 14px; font-weight: 700; color: var(--ink); }
+.appbar-picker { align-self: center; flex: none; }
+.appbar .pp-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.appbar .pp-trigger { min-width: 200px; max-width: 280px; padding: 4px 10px; border-radius: 10px; }
+.appbar .pp-sub { display: none; }
+.appbar .pp-pop { left: auto; right: 0; }
+.appbar-account { align-self: center; display: inline-flex; align-items: center; gap: 8px; flex: none; font: inherit; font-size: 14px; color: var(--ink);
+  background: none; border: 1px solid transparent; border-radius: 99px; padding: 4px 8px 4px 4px; cursor: pointer; }
+.appbar-account:hover, .appbar-account[aria-expanded="true"] { background: var(--beige-faint); border-color: var(--border); }
+.appbar-avatar { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--ink); color: #fff; font-size: 13px; font-weight: 700; }
+.appbar-caret { color: var(--text2); font-size: 11px; }
+.appbar-logo { display: block; height: 30px; width: auto; }
+/* phones: leave room for the person picker next to the logo */
+@container page (max-width: 480px) { .appbar-logo { height: 26px; } }
+.appbar-brand:focus-visible, .appbar-back:focus-visible, .appbar-account:focus-visible { outline: 2px solid var(--beige); outline-offset: 2px; }
+.appbar-tab:focus-visible { outline: 2px solid var(--beige); outline-offset: -4px; border-radius: 6px; }
+.appbar-note { margin: -8px 0 0; font-size: 12px; color: var(--text2); }
+.appbar-tab, .appbar-account { transition: color 120ms ease, background-color 120ms ease; }
+@media (prefers-reduced-motion: reduce) { .appbar-tab, .appbar-account { transition: none; } }
+/* One row while the wordmark, all links, the picker and the account fit; when they don't, first the username
+   goes (.compact: the account shows only the initial and the caret, still reads as a menu), then the links
+   move to a row of their own below (.two-rows). AppBar.tsx measures it and sets the classes. Picker and
+   account are one group (.appbar-end). The page is the measure, so an open assistant drawer narrows it too. */
+.page { container: page / inline-size; }
+.appbar-end { display: flex; align-items: center; gap: 14px; flex: none; min-height: 56px; margin-left: auto; min-width: 0; }
+.appbar.two-rows { flex-wrap: wrap; }
+.appbar.two-rows .appbar-brand { order: 1; }
+.appbar.two-rows .appbar-end { order: 2; }
+.appbar.two-rows .appbar-nav { order: 3; flex: 0 0 100%; }
+.appbar.compact .appbar-username { display: none; }
+.appbar.compact .appbar-account { gap: 5px; padding-right: 10px; }
+
+/* ---- the app bar as Liquid Glass pills (same glass as the phones' tab bar) ----
+   The bar itself stays a frosted strip (drawn as before: spread shadow clipped to the bar, so no
+   scrollable width), lighter and with a hairline instead of the ink rule, so the page scrolls under it
+   softly; nothing reaches below the bar. On top float glass capsules: the person picker and the account
+   button at every width, and above 640px the section links (selected one on a sliding lens, measured in
+   AppBar.tsx); phones have the links in the bottom tab bar. */
+:root {
+  --glass-bg: linear-gradient(180deg, rgba(255,255,255,0.78), rgba(255,255,255,0.58));
+  --glass-sheen: radial-gradient(120% 140% at 30% -40%, rgba(255,255,255,0.9), rgba(255,255,255,0) 55%);
+  --glass-blur: blur(24px) saturate(180%);
+  --glass-edge: 1px solid rgba(255,255,255,0.75);
+  --glass-shadow: 0 6px 20px rgba(38,38,38,0.07), 0 1px 2px rgba(38,38,38,0.05),
+    inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -1px 0 rgba(38,38,38,0.05), 0 0 0 0.5px rgba(38,38,38,0.14);
+  --glass-hover: rgba(38,38,38,0.045);
+  --glass-lens: rgba(38,38,38,0.075);
+  --glass-lens-shadow: inset 0 0 0 0.5px rgba(38,38,38,0.06), inset 0 1px 1px rgba(255,255,255,0.6);
+  --glass-spring: cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+/* the scroll edge: the base strip (spread shadow + clip-path), lighter and more blurred; a hairline
+   instead of the ink rule. Ends at the bar, so the disclaimer line below stays clear. */
+.appbar::before { background: rgba(255,255,255,0.82); box-shadow: 0 0 0 100vmax rgba(255,255,255,0.82);
+  -webkit-backdrop-filter: blur(16px) saturate(170%); backdrop-filter: blur(16px) saturate(170%); }
+.appbar::after { background: rgba(38,38,38,0.08); box-shadow: 0 0 0 100vmax rgba(38,38,38,0.08); }
+
+/* person picker, account and "back": glass pills */
+.appbar .pp-trigger, .appbar-account, .appbar-back {
+  background: var(--glass-sheen), var(--glass-bg); border: var(--glass-edge); box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  transition: background-color 160ms ease, box-shadow 160ms ease, transform 160ms ease; }
+.appbar .pp-trigger { height: 42px; padding: 4px 16px; border-radius: 999px; }
+.appbar-account { height: 42px; padding: 4px 14px 4px 5px; }
+.appbar-back { height: 36px; padding: 0 14px; border-radius: 999px; color: var(--ink); }
+.appbar .pp-trigger:hover, .appbar-account:hover, .appbar-account[aria-expanded="true"], .appbar-back:hover,
+.appbar .pp-trigger[aria-expanded="true"] {
+  background: linear-gradient(var(--glass-hover), var(--glass-hover)), var(--glass-sheen), var(--glass-bg); border-color: rgba(255,255,255,0.75); }
+.appbar .pp-trigger:active, .appbar-account:active, .appbar-back:active { transform: scale(0.98); }
+.appbar .pp-trigger:focus-visible, .appbar-account:focus-visible, .appbar-back:focus-visible,
+.appbar-brand:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.appbar-avatar { width: 32px; height: 32px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.18); }
+
+.appbar-lens { display: none; }
+@media (min-width: 641px) {
+  .appbar { min-height: 64px; }
+  .appbar-brand { min-height: 64px; }
+  .appbar-account { padding-right: 14px; }
+
+  /* section links: one capsule, the selected link on a lens */
+  .appbar-nav { align-items: center; min-height: 64px; }
+  .appbar.two-rows .appbar-brand { min-height: 60px; }
+  .appbar.two-rows .appbar-nav { min-height: 0; height: 54px; align-items: flex-start; }
+  .appbar-tabs { position: relative; isolation: isolate; align-items: center; gap: 2px; height: 42px; padding: 4px; border-radius: 999px;
+    background: var(--glass-sheen), var(--glass-bg); border: var(--glass-edge); box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+  .appbar-lens { display: block; position: absolute; z-index: -1; top: 3px; bottom: 3px; left: 0; width: 0; opacity: 0; border-radius: 999px;
+    background: var(--glass-lens); box-shadow: var(--glass-lens-shadow); pointer-events: none; }
+  .appbar-lens.placed { transition: transform 380ms var(--glass-spring), width 380ms var(--glass-spring), opacity 160ms ease; }
+  .appbar-tab { height: 32px; padding: 0 14px; border-radius: 999px; color: var(--text2); letter-spacing: 0.005em;
+    transition: color 160ms ease, background-color 160ms ease, transform 160ms ease; }
+  .appbar-tab:hover:not(.disabled):not(.active) { color: var(--ink); background: var(--glass-hover); }
+  .appbar-tab.active { color: var(--ink); font-weight: 700; box-shadow: none; }
+  .appbar-tab:active:not(.disabled) { transform: scale(0.96); }
+  .appbar-tab .icon { flex: none; }
+  .appbar-tab.active .icon { stroke-width: 2.1; }
+  /* reserve the bold width, so the links do not shift when the selection moves */
+  .appbar-tab-label { display: inline-flex; flex-direction: column; }
+  .appbar-tab-label::after { content: attr(data-label); content: attr(data-label) / ""; height: 0; overflow: hidden; visibility: hidden;
+    font-weight: 700; pointer-events: none; user-select: none; }
+  .appbar-tab:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; border-radius: 999px; }
+  .appbar .tab-dot { margin-left: -2px; }
+  /* narrow tablets: tighter links before their row has to scroll */
+  @container page (max-width: 640px) {
+    .appbar-tabs { gap: 0; }
+    .appbar-tab { padding: 0 10px; gap: 5px; }
+  }
+
+  /* the assistant button: a glass pill in the lower right corner with the orb and its name, the same glass as
+     the bar's pills (desktop and tablets; phones keep the round glass button beside the tab bar) */
+  body .assistant-tab { top: auto; right: 20px; bottom: 20px; transform: none; flex-direction: row; gap: 8px;
+    height: 44px; padding: 0 18px 0 6px; border-radius: 999px; color: var(--ink); font-weight: 600; letter-spacing: 0.005em;
+    background: var(--glass-sheen), var(--glass-bg); border: var(--glass-edge); box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+    transition: transform 260ms var(--drawer-ease), opacity 200ms ease, background-color 160ms ease; }
+  body .assistant-tab:hover { padding: 0 18px 0 6px;
+    background: linear-gradient(var(--glass-hover), var(--glass-hover)), var(--glass-sheen), var(--glass-bg); }
+  body .assistant-tab:active { transform: scale(0.98); }
+  body .assistant-tab.is-hidden { transform: translateY(140%); opacity: 0; pointer-events: none; }
+  body .assistant-tab span:last-child { writing-mode: horizontal-tb; transform: none; letter-spacing: inherit; }
+  body .assistant-tab-icon { width: 32px; height: 32px; background: transparent; }
+  body .assistant-tab .assistant-orb { transform: none; }
+  body .assistant-tab:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  /* room below the last card for the pill (20px + 44px + a gap), so scrolled to the end nothing stays under it */
+  body .page { padding-bottom: 80px; }
+}
+/* no backdrop blur (older browsers), or the person asked for less transparency or more contrast: solid pills */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --glass-bg: linear-gradient(#fff, #fff); }
+  .appbar::before { background: rgba(255,255,255,0.97); box-shadow: 0 0 0 100vmax rgba(255,255,255,0.97); }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root { --glass-bg: linear-gradient(#fff, #fff); --glass-sheen: linear-gradient(transparent, transparent);
+    --glass-edge: 1px solid var(--border); --glass-lens: var(--beige-soft); }
+  .appbar::before { background: rgba(255,255,255,0.97); box-shadow: 0 0 0 100vmax rgba(255,255,255,0.97); }
+  .appbar-tab { color: var(--ink); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .appbar-lens.placed { transition: none; }
+  .appbar-tab, .appbar .pp-trigger, .appbar-account, .appbar-back { transition: none; }
+  .appbar-tab:active:not(.disabled), .appbar .pp-trigger:active, .appbar-account:active, .appbar-back:active,
+  body .assistant-tab:active { transform: none; }
+}
+
+/* ---- phones: floating glass tab bar at the bottom (iOS tab bar pattern) ----
+   Glass: translucent white over a strong blur, a bright top edge, a soft ink shadow; the selected
+   tab sits on a sliding lens. Ink for the selected tab (red is for alerts only). */
+.tabbar { display: none; }
+@media (max-width: 640px) {
+  :root { --tabbar-h: 62px; --tabbar-gap: calc(10px + env(safe-area-inset-bottom)); }
+  .appbar .appbar-nav:not(.appbar-settings) { display: none; }
+  /* top bar: wordmark, then picker and account as glass pills in one row; the picker takes the room left */
+  .appbar { flex-wrap: nowrap; gap: 8px; }
+  .appbar-brand { min-height: 56px; }
+  .appbar-end { flex: 1 1 0; justify-content: flex-end; gap: 6px; }
+  .appbar-picker { flex: 1 1 0; max-width: 320px; min-width: 0; }
+  .appbar-picker .person-picker { display: block; position: static; }
+  .appbar .pp-trigger { min-width: 0; width: 100%; padding: 4px 10px 4px 13px; gap: 6px; }
+  /* the person list: across the screen just below the bar (anchored at the picker it ran off the right edge).
+     Anchored to the sticky bar, not fixed: .page is a size container, which would pin a fixed list to the
+     top of the page instead of the screen once it is scrolled. -4px: 12px from the screen's edges (page padding 16px) */
+  .appbar .pp-pop { position: absolute; top: calc(100% + 6px); left: -4px; right: -4px; width: auto; }
+  .appbar-username { display: none; }
+  .appbar-account { padding: 4px 7px 4px 4px; gap: 4px; }
+  /* Settings: the back pill on one line, shortened if it must be; the "Settings" label has no room here */
+  .appbar-settings { flex: 1 1 0; min-width: 0; justify-content: flex-end; }
+  .appbar-settings .appbar-state { display: none; }
+  .appbar-back { min-width: 0; padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .appbar-settings + .appbar-end { flex: none; }
+  body .page { padding-bottom: calc(var(--tabbar-h) + var(--tabbar-gap) + 32px); }
+
+  .tabbar { display: block; position: fixed; z-index: 18; left: 12px; right: 12px; bottom: var(--tabbar-gap);
+    height: var(--tabbar-h); padding: 4px; border-radius: 999px; isolation: isolate;
+    background: linear-gradient(180deg, rgba(255,255,255,0.72), rgba(255,255,255,0.5));
+    -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid rgba(255,255,255,0.75);
+    /* no shadow below the bar: Safari draws its own toolbar right underneath; a soft lift upwards only */
+    box-shadow: 0 -6px 18px rgba(38,38,38,0.08),
+      inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -1px 0 rgba(38,38,38,0.05), 0 0 0 0.5px rgba(38,38,38,0.14); }
+  /* specular sheen along the upper edge */
+  .tabbar::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
+    background: radial-gradient(120% 90% at 30% -30%, rgba(255,255,255,0.85), rgba(255,255,255,0) 55%); }
+  /* leave room for the round assistant button next to the bar */
+  body:has(.assistant-tab:not(.is-hidden)) .tabbar { right: calc(12px + var(--tabbar-h) + 8px); }
+
+  .tabbar-tabs { position: relative; display: flex; height: 100%; }
+  .tabbar-lens { position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / var(--tabs)); border-radius: 999px;
+    transform: translateX(calc(100% * var(--tab-i)));
+    background: rgba(38,38,38,0.075); box-shadow: inset 0 0 0 0.5px rgba(38,38,38,0.06), inset 0 1px 1px rgba(255,255,255,0.6);
+    transition: transform 380ms cubic-bezier(0.22, 1.2, 0.36, 1); }
+  .tabbar-tab { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    font: inherit; font-family: var(--sans); font-size: 10.5px; font-weight: 600; letter-spacing: 0.01em; color: var(--text2);
+    background: none; border: 0; border-radius: 999px; padding: 0 2px; cursor: pointer; -webkit-tap-highlight-color: transparent;
+    transition: color 160ms ease, transform 160ms ease; }
+  .tabbar-tab.active { color: var(--ink); }
+  .tabbar-tab:active { transform: scale(0.94); }
+  .tabbar-tab:focus-visible { outline: 2px solid var(--beige); outline-offset: -3px; }
+  .tabbar-icon { position: relative; display: inline-flex; }
+  .tabbar-tab .icon { width: 22px; height: 22px; }
+  .tabbar-tab.active .icon { stroke-width: 2.1; }
+  .tabbar-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* icons only (a label would be cut off): larger icons on a larger, round lens */
+  .tabbar.icons-only .tabbar-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; max-width: none; }
+  .tabbar.icons-only .tabbar-tab .icon { width: 26px; height: 26px; }
+  .tabbar-dot { position: absolute; top: -1px; right: -4px; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--text2); box-shadow: 0 0 0 1.5px rgba(255,255,255,0.9); }
+
+  /* the assistant button becomes a round glass button beside the bar (iOS: a separate action next to the tabs) */
+  body .assistant-tab { bottom: var(--tabbar-gap); right: 12px; width: var(--tabbar-h); height: var(--tabbar-h); padding: 0;
+    justify-content: center; border-radius: 50%; color: var(--ink);
+    background: linear-gradient(180deg, rgba(255,255,255,0.72), rgba(255,255,255,0.5));
+    -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid rgba(255,255,255,0.75);
+    box-shadow: 0 -6px 18px rgba(38,38,38,0.08), inset 0 1px 0 rgba(255,255,255,0.95), 0 0 0 0.5px rgba(38,38,38,0.14); }
+  body .assistant-tab:hover { background: rgba(255,255,255,0.8); padding: 0; }
+  body .assistant-tab > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  body .assistant-tab-icon { width: 28px; height: 28px; background: transparent; }
+  body .assistant-tab .assistant-orb { transform: scale(1.25); }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @media (max-width: 640px) { .tabbar, body .assistant-tab { background: rgba(255,255,255,0.97); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tabbar-lens, .tabbar-tab { transition: none; }
+  .tabbar-tab:active { transform: none; }
+}
+
+/* ---- scroll rail: the page's blocks as dots on the left edge, the screen's part as a marker ---- */
+.scroll-rail { position: fixed; z-index: 14; left: 4px; top: 50%; transform: translateY(-50%); width: 14px; height: min(46vh, 360px); }
+.scroll-rail-line { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; transform: translateX(-50%); background: var(--border); }
+.scroll-rail-view { position: absolute; left: 50%; width: 5px; transform: translateX(-50%); border-radius: 99px; background: rgba(38,38,38,0.16); }
+.scroll-rail ol { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+.scroll-rail li { position: absolute; left: 50%; transform: translate(-50%, -50%); }
+.scroll-rail-dot { position: relative; display: block; width: 16px; height: 16px; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 50%; }
+.scroll-rail-dot::before { content: ""; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; border-radius: 50%; transform: translate(-50%, -50%);
+  background: #fff; box-shadow: 0 0 0 1.5px var(--muted); transition: transform 150ms ease, background-color 150ms ease, box-shadow 150ms ease; }
+.scroll-rail-dot.passed::before { background: var(--muted); }
+.scroll-rail-dot.active::before { width: 9px; height: 9px; background: var(--ink); box-shadow: 0 0 0 1.5px var(--ink), 0 0 0 4px #fff; }
+.scroll-rail-dot:hover::before { transform: translate(-50%, -50%) scale(1.3); }
+.scroll-rail-dot:focus-visible { outline: 2px solid var(--beige); outline-offset: 1px; }
+.scroll-rail-label { position: absolute; left: 20px; top: 50%; transform: translate(-4px, -50%); opacity: 0; pointer-events: none; white-space: nowrap;
+  font: 12px/1.3 var(--sans); color: var(--ink); background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 4px 9px;
+  box-shadow: 0 4px 14px rgba(38,38,38,0.1); transition: opacity 120ms ease, transform 120ms ease; }
+.scroll-rail-dot:hover .scroll-rail-label, .scroll-rail-dot:focus-visible .scroll-rail-label { opacity: 1; transform: translate(0, -50%); }
+@media (min-width: 641px) { body .page { padding-left: 26px; } }   /* room for the rail beside the cards */
+@media (max-width: 640px) { .scroll-rail { display: none; } }
+@media (prefers-reduced-motion: reduce) { .scroll-rail-dot::before, .scroll-rail-label { transition: none; } }
+@media print { .scroll-rail { display: none; } }
+
+/* phones: charts show the last few days and are dragged sideways (vertical page scrolling stays) */
+.chart-scroll { touch-action: pan-y; cursor: grab; }
+.chart-scroll:active { cursor: grabbing; }
+.chart-drag-hint { margin: 2px 0 0; font-size: 11.5px; color: var(--muted); }
+.phone-only { display: none; }
+@media (max-width: 600px) { .phone-only { display: block; } }
+.auto-textarea { resize: none; overflow: hidden; }
+
+/* icon-only round buttons (show/hide charts, back home): icon centred inside the outline, 22px */
+.btn.btn-icon { flex: none; width: 42px; height: 42px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--ink); }
+.btn.btn-icon .icon { width: 22px; height: 22px; stroke-width: 1.9; }
+.btn.btn-icon:hover:not(:disabled) { background: var(--beige-faint); }
+.btn.btn-icon:focus-visible { outline: 2px solid var(--beige); outline-offset: 2px; }
+
+/* a tab that is not available yet (the person's Timeline before their week is set up) */
+.appbar-tab.disabled, .tabbar-tab.disabled { opacity: 0.4; cursor: not-allowed; }
+.appbar-tab.disabled:hover { background: transparent; }

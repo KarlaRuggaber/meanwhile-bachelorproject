@@ -1,0 +1,17 @@
+# /etc/netplan/60-tapgw.yaml (mode 600): the port to the access point. The uplink stays in the installer's file.
+network:
+  version: 2
+  ethernets:
+    eno1:
+      # If the port has another name (see `ip -br link`), give it the name eno1, which all other files use:
+      # remove the "# " in the next three lines, enter the port's hardware address and reboot.
+      # match:
+      #   macaddress: "aa:bb:cc:dd:ee:ff"
+      # set-name: eno1
+      dhcp4: false
+      dhcp6: false
+      accept-ra: false
+      addresses: [10.42.0.1/24]
+      # keep the address while no cable is plugged in, otherwise dnsmasq cannot start
+      ignore-carrier: true
+      optional: true

@@ -1,0 +1,12 @@
+# WireGuard config for one phone (import in the WireGuard app, or build it there by hand:
+# "Create from scratch", "Generate keypair", then send only the public key to the gateway admin).
+[Interface]
+PrivateKey = <the phone's private key, stays on the phone>
+Address    = 10.42.2.21/32
+DNS        = 10.42.2.1
+MTU        = 1280
+
+[Peer]
+PublicKey  = <the gateway's public key, /etc/wireguard/server.pub>
+Endpoint   = <your name>.duckdns.org:51820
+AllowedIPs = 0.0.0.0/0, ::/0

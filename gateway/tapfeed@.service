@@ -1,0 +1,16 @@
+[Unit]
+Description=tapfeed unified metadata feed on %i
+After=network-online.target dnsmasq.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tapmeta
+Group=tapmeta
+SupplementaryGroups=wireshark systemd-journal
+ExecStart=/usr/local/bin/tapfeed %i
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

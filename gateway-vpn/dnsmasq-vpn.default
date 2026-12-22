@@ -1,0 +1,6 @@
+# Settings of the dnsmasq instance dnsmasq@vpn (DNS for the phones on wg0, dnsmasq-vpn.conf). To /etc/default/dnsmasq.vpn.
+# Only its own config file: never /etc/dnsmasq.conf and /etc/dnsmasq.d/ of the main instance (DHCP on the LAN, br-sim).
+DNSMASQ_OPTS="--conf-file=/etc/dnsmasq-vpn.conf"
+# not on lo, so it is never registered as the gateway's own resolver
+DNSMASQ_EXCEPT="lo"
+IGNORE_RESOLVCONF=yes

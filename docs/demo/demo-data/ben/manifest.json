@@ -1,0 +1,154 @@
+{
+ "GET /api/config": {
+  "file": "config.json",
+  "status": 200
+ },
+ "GET /api/me": {
+  "file": "me.json",
+  "status": 200
+ },
+ "GET /api/norms": {
+  "file": "norms.json",
+  "status": 403
+ },
+ "GET /api/notify": {
+  "file": "notify.json",
+  "status": 403
+ },
+ "GET /api/profiles": {
+  "file": "profiles.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben": {
+  "file": "profiles/ben.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/care/suggestions": {
+  "file": "profiles/ben/care/suggestions.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-10-25": {
+  "file": "profiles/ben/days/2026-10-25.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-10-26": {
+  "file": "profiles/ben/days/2026-10-26.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-10-27": {
+  "file": "profiles/ben/days/2026-10-27.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-10-28": {
+  "file": "profiles/ben/days/2026-10-28.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-10-29": {
+  "file": "profiles/ben/days/2026-10-29.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-10-30": {
+  "file": "profiles/ben/days/2026-10-30.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-10-31": {
+  "file": "profiles/ben/days/2026-10-31.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-11-01": {
+  "file": "profiles/ben/days/2026-11-01.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-11-02": {
+  "file": "profiles/ben/days/2026-11-02.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-11-03": {
+  "file": "profiles/ben/days/2026-11-03.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-11-04": {
+  "file": "profiles/ben/days/2026-11-04.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-11-05": {
+  "file": "profiles/ben/days/2026-11-05.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-11-06": {
+  "file": "profiles/ben/days/2026-11-06.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-11-07": {
+  "file": "profiles/ben/days/2026-11-07.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-11-08": {
+  "file": "profiles/ben/days/2026-11-08.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-11-09": {
+  "file": "profiles/ben/days/2026-11-09.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-11-10": {
+  "file": "profiles/ben/days/2026-11-10.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-11-11": {
+  "file": "profiles/ben/days/2026-11-11.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-11-12": {
+  "file": "profiles/ben/days/2026-11-12.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-11-13": {
+  "file": "profiles/ben/days/2026-11-13.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-11-14": {
+  "file": "profiles/ben/days/2026-11-14.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-11-15": {
+  "file": "profiles/ben/days/2026-11-15.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-11-16": {
+  "file": "profiles/ben/days/2026-11-16.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-11-17": {
+  "file": "profiles/ben/days/2026-11-17.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-11-18": {
+  "file": "profiles/ben/days/2026-11-18.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-11-19": {
+  "file": "profiles/ben/days/2026-11-19.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-11-20": {
+  "file": "profiles/ben/days/2026-11-20.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-11-21": {
+  "file": "profiles/ben/days/2026-11-21.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/days/2026-11-22": {
+  "file": "profiles/ben/days/2026-11-22.json",
+  "status": 200
+ },
+ "GET /api/profiles/ben/wearables": {
+  "file": "profiles/ben/wearables.json",
+  "status": 200
+ },
+ "GET /api/wearables": {
+  "file": "wearables.json",
+  "status": 403
+ }
+}

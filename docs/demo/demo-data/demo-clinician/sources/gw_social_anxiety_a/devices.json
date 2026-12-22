@@ -1,0 +1,1 @@
+[{"ip": "10.42.1.41", "packets": 99859574, "days": 29, "last_seen": "2026-11-22", "label": "social_anxiety_a_phone", "role": "phone", "assigned_to": []}, {"ip": "10.42.1.42", "packets": 26383196, "days": 28, "last_seen": "2026-11-22", "label": "social_anxiety_a_laptop", "role": "laptop", "assigned_to": []}]

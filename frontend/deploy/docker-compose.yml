@@ -1,0 +1,71 @@
+# Results portal v3 on the gateway mini-PC, next to v1 (tag frontend-v1, /opt/cmn-portal, port 8600)
+# and v2 (/opt/cmn-portal-v2, port 8610):
+#   sudo docker compose -f /opt/cmn-portal-v3/frontend/deploy/docker-compose.yml up -d --build
+#
+# Docker runs there with "iptables": false, so the containers use the host network. The portal
+# listens on 127.0.0.1:8620 only; `tailscale serve` publishes v1, v2 or v3 inside the tailnet (HTTPS),
+# see switch-gateway.sh. Day records are computed on the laptop and pushed to
+# /var/lib/cmn-portal/cache (sync-gateway.sh); v1, v2 and v3 read the same records. v3 has its own
+# home (logins, people, care plans, notes, assistant settings), copied from v2 on the first deploy.
+# Dictation: the container cmn-whisper from v2's compose project (127.0.0.1:8601 only) is shared;
+# the portal passes recordings to it after checking the login. No audio leaves the mini-PC.
+# It is not defined here, because a second service with the same container name would clash.
+name: cmn-portal-v3
+services:
+  portal:
+    build:
+      context: /opt/cmn-portal-v3
+      dockerfile: frontend/deploy/Dockerfile
+      network: host
+    image: cmn-portal-v3:latest
+    container_name: cmn-portal-v3
+    # behind Tailscale Serve and the VPN proxy (nginx), both on this machine: the client address comes from
+    # X-Forwarded-For, which both overwrite (gateway-vpn/README.md; the login limit, ratelimit.py)
+    command: ["uvicorn", "cmn_frontend.api:app", "--host", "127.0.0.1", "--port", "8620", "--proxy-headers", "--forwarded-allow-ips", "127.0.0.1"]
+    network_mode: host
+    restart: unless-stopped
+    mem_limit: 512m            # the live run needs the memory; the portal stays far below this
+    # SMTP settings for notifications (notify.env.example); optional: without the file nothing is sent
+    env_file:
+      - path: /etc/default/cmn-notify
+        required: false
+      # Google client for the Fitbit connection (wearables.env.example); optional: without it none is offered
+      - path: /etc/default/cmn-wearables
+        required: false
+    environment:
+      CMN_DATA: /data
+      CMN_PROCESSED: /data/processed_parquet
+      CMN_RUN: /data/run
+      CMN_CACHE: /data/cache
+      CMN_HOME: /data/home
+      CMN_COOKIE_SECURE: "1"   # reached only over HTTPS (tailscale serve)
+      # the portal's address, the same in the tailnet and in the study VPN: invite and reset links start with it
+      # (process/Registration.md 3.3), and so does the link in the notification emails. Here, not only in
+      # /etc/default/cmn-notify, since that file is optional; this value wins over one there.
+      CMN_PORTAL_URL: https://cmn-gateway.example.ts.net/
+      CMN_WHISPER_URL: http://127.0.0.1:8601
+      # local model (Settings → Assistant → Local model): no "thinking", so the first answer comes in
+      # about half a minute instead of minutes (deploy/local-llm.md). Ignored when Claude answers.
+      # keep_alive: the MacBook unloads the model 2 min after the last question (deploy/local-llm.md §2)
+      CMN_LOCAL_EXTRA_BODY: '{"reasoning_effort": "none", "keep_alive": "2m"}'
+      # the gateway's real devices, read-only: a person added in the portal waits without a source; when their phone's
+      # first data arrives (dataset gw_<id>_a), the portal fills in the source and the phone from this file
+      # (process/Registration.md, 3.2; profiles.fill_in_sources)
+      CMN_DEVICES_REAL: /data/tapingest/devices.real.csv
+    volumes:
+      - /opt/can-my-network/app_pcap_to_dsm5/app/processed_parquet:/data/processed_parquet:ro
+      - /var/lib/traffic-executor:/data/run:ro
+      - /var/lib/cmn-portal/cache:/data/cache:ro
+      - /var/lib/cmn-portal-v3/home:/data/home
+      - /opt/can-my-network/app_pcap_to_dsm5/app:/repo/app_pcap_to_dsm5/app:ro
+      - /opt/can-my-network/traffic-runner/config/devices.csv:/repo/traffic-runner/config/devices.csv:ro
+      # The folder, not the file: a file mount stays on the old file once it is replaced (sed -i, an editor that
+      # writes a new copy), and new phones would never show here; the folder shows the file as it is now (review of
+      # PR 94). It holds only devices.real.csv (app_pcap_to_dsm5/ingest/README.md, "Real devices"). Long form: a
+      # missing folder stops `up` instead of creating an empty one at the ingest's path.
+      - type: bind
+        source: /etc/tapingest
+        target: /data/tapingest
+        read_only: true
+        bind:
+          create_host_path: false

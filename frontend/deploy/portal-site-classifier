@@ -1,0 +1,21 @@
+#!/bin/bash
+# /usr/local/bin/portal-site-classifier: ask the model about hostnames that nothing has decided yet (new sites
+# in the day records), for the people in PROFILES only. Run by cmn-site-classifier.timer every hour, after the
+# export (:10). Without new hostnames nothing is sent. Settings in /etc/default/cmn-site-classifier:
+#   PROFILES="ben maria carl"     # only people who agreed that their hostnames go to the model
+#   PROVIDER=anthropic            # whose model; not the assistant's setting, which may be the local model
+#   MODEL=claude-haiku-5-5        # exactly this model answers (no fallback to another one)
+#   LIMIT=300                     # at most this many hostnames per run (cost cap; the rest waits an hour)
+# What is sent and how the answers are stored: frontend/backend/cmn_frontend/site_classifier.py.
+set -euo pipefail
+CONF=/etc/default/cmn-site-classifier
+[ -f "$CONF" ] && . "$CONF"
+PROFILES="${PROFILES:-}"
+PROVIDER="${PROVIDER:-anthropic}"
+MODEL="${MODEL:-claude-haiku-5-5}"
+LIMIT="${LIMIT:-300}"
+[ -n "${PROFILES// /}" ] || { echo "no PROFILES in $CONF: nothing sent"; exit 0; }
+docker inspect -f '{{.State.Running}}' cmn-portal-v3 2>/dev/null | grep -q true || { echo "cmn-portal-v3 is not running"; exit 1; }
+# shellcheck disable=SC2086
+exec docker exec cmn-portal-v3 timeout 25m python -m cmn_frontend.site_classifier run $PROFILES \
+  --provider "$PROVIDER" --model "$MODEL" --limit "$LIMIT" --send > /dev/null     # stdout: nothing for "run"; the summary is on stderr

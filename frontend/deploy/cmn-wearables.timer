@@ -1,0 +1,9 @@
+[Unit]
+Description=Portal Fitbit sync, every hour at :20 (after the export at :10, before the notifications at :25)
+
+[Timer]
+OnCalendar=*-*-* *:20:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

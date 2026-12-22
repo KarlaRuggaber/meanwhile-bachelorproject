@@ -1,0 +1,7 @@
+logs/
+__pycache__/
+.pytest_cache/
+peer.env
+sessions/
+
+.venv-capture/

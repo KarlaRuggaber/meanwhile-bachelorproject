@@ -1,0 +1,32 @@
+/* Demo portal only (process/DemoPortal.md): the role picker and the banner. Loaded with src/demo/. */
+.demo-login { width: min(520px, 100%); }
+.demo-views { display: flex; flex-direction: column; gap: 10px; }
+.demo-view {
+  display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 12px 16px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface);
+  font: inherit; color: var(--text); cursor: pointer;
+}
+.demo-view:hover:not(:disabled), .demo-view:focus-visible { border-color: var(--ink); background: var(--beige-faint); }
+.demo-view:disabled { cursor: wait; opacity: 0.7; }
+.demo-view-main { border-color: var(--ink); }
+
+/* at the very top of the window and always there: above the app bar (z 15) and the assistant (z 20) */
+.demo-banner { position: sticky; top: 0; z-index: 60; background: var(--beige-soft); border-bottom: 1px solid var(--border); font-size: 13px; }
+/* as wide as .page, so the text starts where the page's content does */
+.demo-banner-row { display: flex; align-items: center; justify-content: space-between; gap: 6px 16px; max-width: 1320px; margin: 0 auto; padding: 10px 16px; }
+.demo-banner-row > button { flex: none; }
+@media (max-width: 640px) { .demo-banner-more { display: none; } }
+/* what sits at the top of the window otherwise starts below the banner (its height is measured in DemoBanner.tsx);
+   :root, because these rules must win over shell.css and styles.css in any order */
+:root .appbar { top: var(--demo-banner-h, 0px); }
+:root .assistant-drawer { top: var(--demo-banner-h, 0px); }
+:root .login-page { min-height: calc(100vh - var(--demo-banner-h, 0px)); }
+:root { scroll-padding-top: calc(max(72px, var(--appbar-h, 56px) + 16px) + var(--demo-banner-h, 0px)); }
+@media print { .demo-banner { position: static; } }
+/* fixed, so it shows wherever the save button was */
+.demo-notice {
+  position: fixed; left: 16px; bottom: 16px; z-index: 60; max-width: min(420px, calc(100vw - 32px));
+  padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--warn);
+  border-radius: var(--radius-sm); box-shadow: var(--shadow); font-size: 13px;
+}
+.demo-readonly { margin: 0 0 12px; }

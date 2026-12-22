@@ -1,0 +1,1 @@
+[{"ip": "10.42.1.31", "packets": 95485862, "days": 29, "last_seen": "2026-11-22", "label": "mdd_suicidality_a_phone", "role": "phone", "assigned_to": []}, {"ip": "10.42.1.32", "packets": 21898591, "days": 27, "last_seen": "2026-11-21", "label": "mdd_suicidality_a_laptop", "role": "laptop", "assigned_to": []}]

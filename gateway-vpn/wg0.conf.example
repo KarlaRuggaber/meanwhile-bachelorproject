@@ -1,0 +1,22 @@
+# /etc/wireguard/wg0.conf (root:root, mode 600). Template: the real file holds private keys and
+# stays on the gateway only.
+#   Server key:  wg genkey | tee /etc/wireguard/server.key | wg pubkey > /etc/wireguard/server.pub
+#   Apply new peers without dropping the others:  wg syncconf wg0 <(wg-quick strip wg0)
+[Interface]
+Address    = 10.42.2.1/24
+ListenPort = 51820
+# 1280 leaves room for IPv6 and mobile networks with a smaller MTU
+MTU        = 1280
+PrivateKey = <contents of /etc/wireguard/server.key>
+
+# one [Peer] block per phone, one address each
+
+[Peer]
+# alex_phone (gw_alex_a)
+PublicKey  = <the phone's public key>
+AllowedIPs = 10.42.2.21/32
+
+# [Peer]
+# # next phone: 10.42.2.22, and a line in /etc/tapingest/devices.real.csv
+# PublicKey  = <the phone's public key>
+# AllowedIPs = 10.42.2.22/32

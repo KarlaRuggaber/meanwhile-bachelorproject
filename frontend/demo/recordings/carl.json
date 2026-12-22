@@ -1,0 +1,702 @@
+{
+ "provider": "local",
+ "model": "qwen4:35b-a3b",
+ "thinking": true,
+ "data": {
+  "ben": {
+   "last_day": "2026-11-22",
+   "sha256": "fd9fb2bcc849e6bcc90dc17c67aab129514afb806b934f49816e9aca6db97c22",
+   "days": {
+    "2026-10-25": "4a85e3e9257c52e4",
+    "2026-10-26": "2aee767749ae7aa4",
+    "2026-10-27": "2c6a3fc0cf8418a8",
+    "2026-10-28": "81ab5038572d97b5",
+    "2026-10-29": "cc96d06f5e396215",
+    "2026-10-30": "f7ff9c54ada3d4e9",
+    "2026-10-31": "35755cfeca2756e8",
+    "2026-11-01": "eefa48bdaee058a3",
+    "2026-11-02": "a294b2d098e2574a",
+    "2026-11-03": "96f185a7617051a8",
+    "2026-11-04": "89a266830c07fc71",
+    "2026-11-05": "f9ef815ee9a22361",
+    "2026-11-06": "eb31ff8e22569c12",
+    "2026-11-07": "009d2a789a57babd",
+    "2026-11-08": "bfa4f155c15e1c9c",
+    "2026-11-09": "1199aa6386923bc7",
+    "2026-11-10": "654a2ee42695fc07",
+    "2026-11-11": "dd6fe174970e72c2",
+    "2026-11-12": "0b582c72bdccc0ec",
+    "2026-11-13": "6c3a08a270af5a27",
+    "2026-11-14": "06fc2bab6162b9bd",
+    "2026-11-15": "ecbef90acbc8b78d",
+    "2026-11-16": "c211ca4048b4f5bc",
+    "2026-11-17": "4eecdc5d5e1723bf",
+    "2026-11-18": "65d9e5ffde1d5bfd",
+    "2026-11-19": "a19551f839a25689",
+    "2026-11-20": "6135608061510a53",
+    "2026-11-21": "8168e9ec32f4bbe5",
+    "2026-11-22": "2e69b38ab0454eb3"
+   },
+   "runner_log": "138abdf955704f3d",
+   "timeline": "fcc21cbb37d35c19"
+  },
+  "maria": {
+   "last_day": "2026-11-22",
+   "sha256": "700676bd7987021d39a13db39011e2f82c55a40dcab49f4b41de6353eb806a40",
+   "days": {
+    "2026-10-25": "4cfcc3b105a72e23",
+    "2026-10-26": "7db2c020a2f27cc9",
+    "2026-10-27": "fab8d3b04b8e999d",
+    "2026-10-28": "aa4a9a63a2f8cc93",
+    "2026-10-29": "116b18d3f506771b",
+    "2026-10-30": "dd7ce0af148c8c83",
+    "2026-10-31": "4d209b140de36eb4",
+    "2026-11-01": "e9977d9f979bab78",
+    "2026-11-02": "f9ca011d44bbb37f",
+    "2026-11-03": "0af588d64399677d",
+    "2026-11-04": "8b40abee761eea95",
+    "2026-11-05": "ede5e1b6723a4376",
+    "2026-11-06": "d61e76ab7c46a066",
+    "2026-11-07": "f6a5efea834c54d4",
+    "2026-11-08": "d9c64ea84b7d7ae0",
+    "2026-11-09": "565b63e3831d6264",
+    "2026-11-10": "2036fed14bcbe500",
+    "2026-11-11": "0d2009ee52c7db83",
+    "2026-11-12": "1dd85bf8be188525",
+    "2026-11-13": "f67ec39d1d297830",
+    "2026-11-14": "9580027891c09f29",
+    "2026-11-15": "5f346d599d293c26",
+    "2026-11-16": "9e85707ad3e46192",
+    "2026-11-17": "7b8b24f6fad9cc39",
+    "2026-11-18": "14d7b164c5d9ab47",
+    "2026-11-19": "b537c98b4b4d11e7",
+    "2026-11-20": "0fc8e1eb45d7f89f",
+    "2026-11-21": "ddb0defee3f18c8e",
+    "2026-11-22": "2b26f9c40589b09c"
+   },
+   "runner_log": "9bdc9538413f1d0f",
+   "timeline": "9b4a1064f8b6a39e"
+  },
+  "carl": {
+   "last_day": "2026-11-22",
+   "sha256": "12cf8870310dcf7e1208dbd6e2369cf0ef4daaedc9e6a9db6a3e05bf5a9a36a3",
+   "days": {
+    "2026-10-25": "41fc3a574343922b",
+    "2026-10-26": "c6a4f85d42faa349",
+    "2026-10-27": "24a68d6af707f584",
+    "2026-10-28": "3d7d0b6723f97a60",
+    "2026-10-29": "83da3ec03fa9b96b",
+    "2026-10-30": "ae338f792a4751e2",
+    "2026-10-31": "19e7bf930aff07b1",
+    "2026-11-01": "b9419504ce350fd5",
+    "2026-11-02": "73f6fc41dcda04e1",
+    "2026-11-03": "679902c87accc3b6",
+    "2026-11-04": "7595ad5232dbba91",
+    "2026-11-05": "f86d8a4fe99204d1",
+    "2026-11-06": "f83d0153f778f2c6",
+    "2026-11-07": "dc00f3584361285e",
+    "2026-11-08": "bf5e81a9ab0fbc16",
+    "2026-11-09": "ea4ba7a2865aa8a2",
+    "2026-11-10": "8d8f8d5e7249ac51",
+    "2026-11-11": "d13fc1490e7ec55b",
+    "2026-11-12": "be73272d2d702797",
+    "2026-11-13": "e9f6a46da8941bba",
+    "2026-11-14": "2713db97a688fe12",
+    "2026-11-15": "2b870b6d1a41027d",
+    "2026-11-16": "757107fb1e546f37",
+    "2026-11-17": "d1c2ceb7c58f92bb",
+    "2026-11-18": "81224f9325da8f75",
+    "2026-11-19": "851bb150950eabe2",
+    "2026-11-20": "34c061b7c4f9f108",
+    "2026-11-21": "c2ab1d5472ac6ca2",
+    "2026-11-22": "7afb0da54a1d2f95"
+   },
+   "runner_log": "ef22838fac2f4a13",
+   "timeline": "45abee03375b3d4d"
+  }
+ },
+ "answers": [
+  {
+   "profile": "carl",
+   "kind": "starter",
+   "question": "What does this page show?",
+   "text": "This page shows what your home network saw over the last days — when devices went quiet and came back online, how long they were in use, and how that compares with your usual weeks. It shows when devices were used, not why.\n\n- **Last 7 days:** devices quiet between **23:20** and **01:45**, back online **07:20** to **10:25**\n- **Time in use:** **4.7 to 10.1 h** a day, usual **6.7 h**\n- **At night:** **0 to 100 min** in use, usual **22 min**",
+   "sources": {
+    "items": [
+     {
+      "kind": "metric",
+      "id": "went_quiet",
+      "name": "Went quiet",
+      "icon": "moon",
+      "unit": null,
+      "values": [
+       {
+        "day": "2026-11-22",
+        "text": "01:30"
+       },
+       {
+        "day": "2026-11-21",
+        "text": "01:40"
+       },
+       {
+        "day": "2026-11-18",
+        "text": "23:20"
+       }
+      ],
+      "usual": "22:53 to 01:51",
+      "detail": null,
+      "code": null,
+      "days": [
+       "2026-11-22",
+       "2026-11-21",
+       "2026-11-18"
+      ]
+     },
+     {
+      "kind": "metric",
+      "id": "back_online",
+      "name": "Back online",
+      "icon": "sunrise",
+      "unit": null,
+      "values": [
+       {
+        "day": "2026-11-22",
+        "text": "09:15"
+       },
+       {
+        "day": "2026-11-21",
+        "text": "10:25"
+       },
+       {
+        "day": "2026-11-18",
+        "text": "07:20"
+       }
+      ],
+      "usual": "07:39 to 10:51",
+      "detail": null,
+      "code": null,
+      "days": [
+       "2026-11-22",
+       "2026-11-21",
+       "2026-11-18"
+      ]
+     },
+     {
+      "kind": "metric",
+      "id": "hours_in_use",
+      "name": "Time in use",
+      "icon": "clock",
+      "unit": "h",
+      "values": [
+       {
+        "day": "2026-11-22",
+        "text": "4.7 h"
+       },
+       {
+        "day": "2026-11-21",
+        "text": "4.7 h"
+       },
+       {
+        "day": "2026-11-18",
+        "text": "8.5 h"
+       }
+      ],
+      "usual": "4.7 to 8.7 h",
+      "detail": null,
+      "code": null,
+      "days": [
+       "2026-11-22",
+       "2026-11-21",
+       "2026-11-18"
+      ]
+     },
+     {
+      "kind": "metric",
+      "id": "minutes_in_use_at_night",
+      "name": "Use at night (00–06)",
+      "icon": "night-use",
+      "unit": "min",
+      "values": [
+       {
+        "day": "2026-11-22",
+        "text": "20 min"
+       },
+       {
+        "day": "2026-11-21",
+        "text": "100 min"
+       },
+       {
+        "day": "2026-11-18",
+        "text": "0 min"
+       }
+      ],
+      "usual": "3 to 41 min",
+      "detail": null,
+      "code": null,
+      "days": [
+       "2026-11-22",
+       "2026-11-21",
+       "2026-11-18"
+      ]
+     },
+     {
+      "kind": "day",
+      "id": "2026-11-22",
+      "name": "2026-11-22",
+      "icon": null,
+      "unit": null,
+      "values": [],
+      "usual": null,
+      "detail": "Sun, Recent",
+      "code": null,
+      "days": [
+       "2026-11-22"
+      ]
+     },
+     {
+      "kind": "day",
+      "id": "2026-11-21",
+      "name": "2026-11-21",
+      "icon": null,
+      "unit": null,
+      "values": [],
+      "usual": null,
+      "detail": "Sat, Recent",
+      "code": null,
+      "days": [
+       "2026-11-21"
+      ]
+     },
+     {
+      "kind": "day",
+      "id": "2026-11-18",
+      "name": "2026-11-18",
+      "icon": null,
+      "unit": null,
+      "values": [],
+      "usual": null,
+      "detail": "Wed, Recent",
+      "code": null,
+      "days": [
+       "2026-11-18"
+      ]
+     }
+    ],
+    "fallback": false,
+    "no_data": false
+   }
+  },
+  {
+   "profile": "carl",
+   "kind": "starter",
+   "question": "Which days stood out?",
+   "text": "In the last 7 days, **Sat 21/11** stands out most, with **100 min** of use at night — clearly more than the usual 22 min.\n\n- **Sat 21/11:** **100 min** at night, clearly more; **4.7 h** in use, a little less.\n- **Fri 20/11:** **10.1 h** in use, clearly more than the usual 6.7 h.\n- **Mon 16/11:** devices quiet at night at **01:45**, clearly later than usual, and only **5.7 h** in use, clearly less.\n- **Tue 17/11 and Wed 18/11:** quiet at **23:25** and **23:20**, clearly earlier than usual.",
+   "sources": {
+    "items": [
+     {
+      "kind": "metric",
+      "id": "minutes_in_use_at_night",
+      "name": "Use at night (00–06)",
+      "icon": "night-use",
+      "unit": "min",
+      "values": [
+       {
+        "day": "2026-11-21",
+        "text": "100 min"
+       },
+       {
+        "day": "2026-11-20",
+        "text": "30 min"
+       },
+       {
+        "day": "2026-11-16",
+        "text": "35 min"
+       }
+      ],
+      "usual": "3 to 41 min",
+      "detail": null,
+      "code": null,
+      "days": [
+       "2026-11-21",
+       "2026-11-20",
+       "2026-11-16"
+      ]
+     },
+     {
+      "kind": "metric",
+      "id": "hours_in_use",
+      "name": "Time in use",
+      "icon": "clock",
+      "unit": "h",
+      "values": [
+       {
+        "day": "2026-11-21",
+        "text": "4.7 h"
+       },
+       {
+        "day": "2026-11-20",
+        "text": "10.1 h"
+       },
+       {
+        "day": "2026-11-16",
+        "text": "5.7 h"
+       }
+      ],
+      "usual": "4.7 to 8.7 h",
+      "detail": null,
+      "code": null,
+      "days": [
+       "2026-11-21",
+       "2026-11-20",
+       "2026-11-16"
+      ]
+     },
+     {
+      "kind": "metric",
+      "id": "went_quiet",
+      "name": "Went quiet",
+      "icon": "moon",
+      "unit": null,
+      "values": [
+       {
+        "day": "2026-11-21",
+        "text": "01:40"
+       },
+       {
+        "day": "2026-11-20",
+        "text": "00:30"
+       },
+       {
+        "day": "2026-11-16",
+        "text": "01:45"
+       }
+      ],
+      "usual": "22:53 to 01:51",
+      "detail": null,
+      "code": null,
+      "days": [
+       "2026-11-21",
+       "2026-11-20",
+       "2026-11-16"
+      ]
+     },
+     {
+      "kind": "day",
+      "id": "2026-11-21",
+      "name": "2026-11-21",
+      "icon": null,
+      "unit": null,
+      "values": [],
+      "usual": null,
+      "detail": "Sat, Recent",
+      "code": null,
+      "days": [
+       "2026-11-21"
+      ]
+     },
+     {
+      "kind": "day",
+      "id": "2026-11-20",
+      "name": "2026-11-20",
+      "icon": null,
+      "unit": null,
+      "values": [],
+      "usual": null,
+      "detail": "Fri, Recent",
+      "code": null,
+      "days": [
+       "2026-11-20"
+      ]
+     },
+     {
+      "kind": "day",
+      "id": "2026-11-16",
+      "name": "2026-11-16",
+      "icon": null,
+      "unit": null,
+      "values": [],
+      "usual": null,
+      "detail": "Mon, Recent",
+      "code": null,
+      "days": [
+       "2026-11-16"
+      ]
+     }
+    ],
+    "fallback": false,
+    "no_data": false
+   }
+  },
+  {
+   "profile": "carl",
+   "kind": "starter",
+   "question": "How is “usual” worked out?",
+   "text": "**\"Usual\" comes from your own earlier days**, not from other people: the data takes your usual weeks and works out a typical value for each thing it measures, plus how much those days varied.\n\n- **Devices quiet at night:** usually around **00:22**, back online around **09:15**\n- **Time in use:** usually about **6.7 h**, quiet stretch about **8.9 h**\n- **Use at night:** usually about **22 min**\n\nEach recent day is then described as as usual, a little different, or clearly different from that.",
+   "sources": {
+    "items": [
+     {
+      "kind": "metric",
+      "id": "went_quiet",
+      "name": "Went quiet",
+      "icon": "moon",
+      "unit": null,
+      "values": [
+       {
+        "day": "2026-11-22",
+        "text": "01:30"
+       }
+      ],
+      "usual": "22:53 to 01:51",
+      "detail": null,
+      "code": null,
+      "days": [
+       "2026-11-22"
+      ]
+     },
+     {
+      "kind": "metric",
+      "id": "back_online",
+      "name": "Back online",
+      "icon": "sunrise",
+      "unit": null,
+      "values": [
+       {
+        "day": "2026-11-22",
+        "text": "09:15"
+       }
+      ],
+      "usual": "07:39 to 10:51",
+      "detail": null,
+      "code": null,
+      "days": [
+       "2026-11-22"
+      ]
+     },
+     {
+      "kind": "metric",
+      "id": "quiet_hours",
+      "name": "Quiet window",
+      "icon": "moon",
+      "unit": "h",
+      "values": [
+       {
+        "day": "2026-11-22",
+        "text": "7.8 h"
+       }
+      ],
+      "usual": "6.6 to 11.1 h",
+      "detail": null,
+      "code": null,
+      "days": [
+       "2026-11-22"
+      ]
+     },
+     {
+      "kind": "metric",
+      "id": "hours_in_use",
+      "name": "Time in use",
+      "icon": "clock",
+      "unit": "h",
+      "values": [
+       {
+        "day": "2026-11-22",
+        "text": "4.7 h"
+       }
+      ],
+      "usual": "4.7 to 8.7 h",
+      "detail": null,
+      "code": null,
+      "days": [
+       "2026-11-22"
+      ]
+     }
+    ],
+    "fallback": false,
+    "no_data": false
+   }
+  },
+  {
+   "profile": "carl",
+   "kind": "followup",
+   "question": "Shorter",
+   "previous": "What does this page show?",
+   "text": "The page shows what your home network saw over the last days — when devices went quiet and came back online, how long they were in use, and how that compares with your usual weeks; it shows when devices were used, not why.\n\nQuiet between **23:20** and **01:45**, back online **07:20** to **10:25**, **4.7 to 10.1 h** in use (usual **6.7 h**), and **0 to 100 min** at night (usual **22 min**).",
+   "sources": {
+    "items": [
+     {
+      "kind": "metric",
+      "id": "went_quiet",
+      "name": "Went quiet",
+      "icon": "moon",
+      "unit": null,
+      "values": [
+       {
+        "day": "2026-11-22",
+        "text": "01:30"
+       },
+       {
+        "day": "2026-11-21",
+        "text": "01:40"
+       },
+       {
+        "day": "2026-11-20",
+        "text": "00:30"
+       }
+      ],
+      "usual": "22:53 to 01:51",
+      "detail": null,
+      "code": null,
+      "days": [
+       "2026-11-22",
+       "2026-11-21",
+       "2026-11-20"
+      ]
+     },
+     {
+      "kind": "metric",
+      "id": "back_online",
+      "name": "Back online",
+      "icon": "sunrise",
+      "unit": null,
+      "values": [
+       {
+        "day": "2026-11-22",
+        "text": "09:15"
+       },
+       {
+        "day": "2026-11-21",
+        "text": "10:25"
+       },
+       {
+        "day": "2026-11-20",
+        "text": "08:55"
+       }
+      ],
+      "usual": "07:39 to 10:51",
+      "detail": null,
+      "code": null,
+      "days": [
+       "2026-11-22",
+       "2026-11-21",
+       "2026-11-20"
+      ]
+     },
+     {
+      "kind": "metric",
+      "id": "hours_in_use",
+      "name": "Time in use",
+      "icon": "clock",
+      "unit": "h",
+      "values": [
+       {
+        "day": "2026-11-22",
+        "text": "4.7 h"
+       },
+       {
+        "day": "2026-11-21",
+        "text": "4.7 h"
+       },
+       {
+        "day": "2026-11-20",
+        "text": "10.1 h"
+       }
+      ],
+      "usual": "4.7 to 8.7 h",
+      "detail": null,
+      "code": null,
+      "days": [
+       "2026-11-22",
+       "2026-11-21",
+       "2026-11-20"
+      ]
+     },
+     {
+      "kind": "metric",
+      "id": "minutes_in_use_at_night",
+      "name": "Use at night (00–06)",
+      "icon": "night-use",
+      "unit": "min",
+      "values": [
+       {
+        "day": "2026-11-22",
+        "text": "20 min"
+       },
+       {
+        "day": "2026-11-21",
+        "text": "100 min"
+       },
+       {
+        "day": "2026-11-20",
+        "text": "30 min"
+       }
+      ],
+      "usual": "3 to 41 min",
+      "detail": null,
+      "code": null,
+      "days": [
+       "2026-11-22",
+       "2026-11-21",
+       "2026-11-20"
+      ]
+     },
+     {
+      "kind": "day",
+      "id": "2026-11-22",
+      "name": "2026-11-22",
+      "icon": null,
+      "unit": null,
+      "values": [],
+      "usual": null,
+      "detail": "Sun, Recent",
+      "code": null,
+      "days": [
+       "2026-11-22"
+      ]
+     },
+     {
+      "kind": "day",
+      "id": "2026-11-21",
+      "name": "2026-11-21",
+      "icon": null,
+      "unit": null,
+      "values": [],
+      "usual": null,
+      "detail": "Sat, Recent",
+      "code": null,
+      "days": [
+       "2026-11-21"
+      ]
+     },
+     {
+      "kind": "day",
+      "id": "2026-11-20",
+      "name": "2026-11-20",
+      "icon": null,
+      "unit": null,
+      "values": [],
+      "usual": null,
+      "detail": "Fri, Recent",
+      "code": null,
+      "days": [
+       "2026-11-20"
+      ]
+     }
+    ],
+    "fallback": false,
+    "no_data": false
+   }
+  },
+  {
+   "profile": "carl",
+   "kind": "followup",
+   "question": "More detail",
+   "previous": "What does this page show?",
+   "text": "The page shows what the home network saw each day — when devices went quiet and came back online, how long they were in use, and how that compares with your usual weeks. It shows when devices were used, not why.\n\n- **Mon 16/11:** quiet at **01:45** (clearly later than usual), back online **09:05**, **5.7 h** in use (clearly less), **35 min** at night\n- **Tue to Thu (17–19/11):** quiet **23:25**, **23:20** and **23:35** — the first two clearly earlier than usual — back online **07:35**, **07:20**, **09:00**, **8.0**, **8.5** and **7.9 h** in use, nothing at night\n- **Fri 20/11:** **10.1 h** in use, clearly more than usual, quiet at **00:30**\n- **Sat and Sun (21–22/11):** **4.7 h** each, a little less than usual, **100 min** and **20 min** at night\n- **Usual weeks:** quiet at **00:22**, back online **09:15**, **6.7 h** in use, **22 min** at night",
+   "sources": {
+    "items": [],
+    "fallback": true,
+    "no_data": false
+   }
+  }
+ ]
+}

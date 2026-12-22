@@ -1,0 +1,9 @@
+[Unit]
+Description=Portal notifications, every hour at :25 (after the export at :10)
+
+[Timer]
+OnCalendar=*-*-* *:25:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

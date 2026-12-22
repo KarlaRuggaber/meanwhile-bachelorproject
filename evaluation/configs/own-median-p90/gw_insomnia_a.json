@@ -1,0 +1,211 @@
+{
+  "M": 14,
+  "N": 6,
+  "theta": 0.6,
+  "tau": 1.0,
+  "core_symptoms": [
+    "C1",
+    "C2"
+  ],
+  "C1": {
+    "F1_DistinctSocial": {
+      "w": 0.25,
+      "bom": "",
+      "mf": {
+        "type": "tri",
+        "lo": -1e+30,
+        "mid": 4.0,
+        "hi": 5.0,
+        "invert": false
+      }
+    },
+    "F4_DownUpRatio": {
+      "w": 0.2,
+      "bom": "",
+      "mf": {
+        "type": "tri",
+        "lo": 23.0149,
+        "mid": 35.5286,
+        "hi": 1e+30,
+        "invert": false
+      }
+    },
+    "F6_Fano": {
+      "w": 0.1,
+      "bom": "",
+      "mf": {
+        "type": "tri",
+        "lo": 21365.1,
+        "mid": 26289.4,
+        "hi": 1e+30,
+        "invert": false
+      }
+    },
+    "F7_HourlyCV": {
+      "w": 0.1,
+      "bom": "",
+      "mf": {
+        "type": "tri",
+        "lo": -1e+30,
+        "mid": 1.15856,
+        "hi": 1.4966,
+        "invert": false
+      }
+    },
+    "F8_NightDayRatioPkts": {
+      "w": 0.35,
+      "bom": "",
+      "mf": {
+        "type": "tri",
+        "lo": 0.0,
+        "mid": 0.248054,
+        "hi": 1e+30,
+        "invert": false
+      }
+    }
+  },
+  "C2": {
+    "C2_F1_UniqueSLD": {
+      "w": 0.571429,
+      "bom": "",
+      "mf": {
+        "type": "tri",
+        "lo": -1e+30,
+        "mid": 112.7,
+        "hi": 158.5,
+        "invert": false
+      }
+    },
+    "C2_F3_ChatSessionCount": {
+      "w": 0.0714286,
+      "bom": "",
+      "mf": {
+        "type": "tri",
+        "lo": -1e+30,
+        "mid": 7.0,
+        "hi": 8.5,
+        "invert": false
+      }
+    },
+    "C2_F4_MeanUpstreamRateBps": {
+      "w": 0.357143,
+      "bom": "",
+      "mf": {
+        "type": "tri",
+        "lo": -1e+30,
+        "mid": 1382.2,
+        "hi": 1828.06,
+        "invert": false
+      }
+    }
+  },
+  "C4": {
+    "C4_F2_WakeAfter0400Min": {
+      "w": 0.65,
+      "bom": "",
+      "mf": {
+        "type": "tri",
+        "lo": 154.353,
+        "mid": 279.1,
+        "hi": 1e+30,
+        "invert": false
+      }
+    },
+    "C4_F4_SleepDurationZAbs30d": {
+      "w": 0.2,
+      "bom": "",
+      "mf": {
+        "type": "tri",
+        "lo": 0.902223,
+        "mid": 1.24177,
+        "hi": 1e+30,
+        "invert": false
+      }
+    },
+    "C4_F7_DaytimeIdleRatio0818": {
+      "w": 0.05,
+      "bom": "",
+      "mf": {
+        "type": "tri",
+        "lo": 0.821667,
+        "mid": 1.0,
+        "hi": 1e+30,
+        "invert": false
+      }
+    },
+    "C4_F8_NightDayTrafficRatioBytes": {
+      "w": 0.15,
+      "bom": "",
+      "mf": {
+        "type": "tri",
+        "lo": 0.0,
+        "mid": 0.27481,
+        "hi": 1e+30,
+        "invert": false
+      }
+    }
+  },
+  "C6": {
+    "C6_F8_FirstActivityMin": {
+      "w": 1.0,
+      "bom": "",
+      "mf": {
+        "type": "tri",
+        "lo": 394.342,
+        "mid": 519.088,
+        "hi": 1e+30,
+        "invert": false
+      }
+    }
+  },
+  "C8": {
+    "C8_F2_DNSBurstRatePerHour": {
+      "w": 0.4,
+      "bom": "",
+      "mf": {
+        "type": "tri",
+        "lo": 8.8846,
+        "mid": 24.9588,
+        "hi": 1e+30,
+        "invert": false
+      }
+    },
+    "C8_F4_RepeatedQueryRatio60m": {
+      "w": 0.4,
+      "bom": "",
+      "mf": {
+        "type": "tri",
+        "lo": 0.920707,
+        "mid": 0.959483,
+        "hi": 1e+30,
+        "invert": false
+      }
+    },
+    "C8_F8_MedianIKSsec": {
+      "w": 0.2,
+      "bom": "",
+      "mf": {
+        "type": "tri",
+        "lo": 0.000219,
+        "mid": 0.00024805,
+        "hi": 1e+30,
+        "invert": false
+      }
+    }
+  },
+  "C3": {},
+  "C5": {},
+  "C7": {},
+  "C9": {},
+  "_calibration": {
+    "doc": "profiles/thesis-alignment.md \u00a74; evaluation/evaluation/calibrate.py",
+    "rule": "median-p90",
+    "source": "own baseline: gw_insomnia_a",
+    "baseline_days": 14,
+    "left_out": [
+      "C2_F6_ProductivityHits",
+      "C6_F9_ActivationDelayVsBase28d"
+    ],
+    "note": "bands from baseline days only; C9 is reported as a flag outside the gate"
+  }
+}

@@ -1,0 +1,9 @@
+[Unit]
+Description=Portal export of the real people, every hour
+
+[Timer]
+OnCalendar=*-*-* *:10:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

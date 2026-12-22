@@ -1,0 +1,13 @@
+# Certificate of the portal's tailnet name for nginx on the VPN side (portal-nginx.conf, Registration.md section 6).
+# tailscale cert gets it from Let's Encrypt through the tailnet, the same one Tailscale Serve uses. It fetches a new
+# one only when the old one has less than 21 days left; portal-cert.timer runs this weekly, then nginx reloads (only if
+# it runs) to read the files. To /etc/systemd/system/.
+[Unit]
+Description=Certificate of the results portal for the study VPN (tailscale cert)
+Wants=network-online.target
+After=network-online.target tailscaled.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/tailscale cert --min-validity 504h --cert-file /etc/nginx/cmn-portal/cert.pem --key-file /etc/nginx/cmn-portal/key.pem cmn-gateway.example.ts.net
+ExecStart=/usr/bin/systemctl try-reload-or-restart nginx.service

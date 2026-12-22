@@ -1,0 +1,5 @@
+device,role,mac,ip,dataset
+student_a_phone,phone,02:00:0a:2a:01:0b,10.42.1.11,gw_student_a
+student_a_laptop,laptop,02:00:0a:2a:01:0c,10.42.1.12,gw_student_a
+insomnia_a_phone,phone,02:00:0a:2a:01:15,10.42.1.21,gw_insomnia_a
+insomnia_a_laptop,laptop,02:00:0a:2a:01:16,10.42.1.22,gw_insomnia_a

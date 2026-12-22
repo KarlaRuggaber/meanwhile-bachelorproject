@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy policy: Meanwhile research prototype</title><style>body{font-family:system-ui,sans-serif;max-width:680px;margin:40px auto;padding:0 20px;line-height:1.55;color:#000}h1{font-weight:500}h2{font-size:1.1em;margin-top:1.8em}h3{font-size:1em;margin-top:1.4em}a{color:#4d433b}.muted{color:#000;font-size:.9em}</style></head><body>
+<h1>Privacy policy</h1>
+<p class="muted">Meanwhile research prototype | last updated 22 December 2026</p>
+
+<p>This page explains what the Meanwhile research prototype stores about you: first in <a href="#portal">the
+portal</a>, where you and your clinician look at your days, then for <a href="#fitbit">your Fitbit</a>, if you connect
+one.</p>
+
+<h2>Who is responsible</h2>
+<p>Karla Ruggaber and Thierry Suhner, who run the prototype for their bachelor project at the University of St. Gallen
+(HSG). You can reach us at <a href="mailto:cmnthif@gmail.com">cmnthif@gmail.com</a>.</p>
+
+<h2 id="portal">The portal</h2>
+<p>The portal shows the days the study recorded to you, to your clinicians and, with a parent login, to a parent. You
+set up your login yourself with an invite link from your clinician. Meanwhile is a research prototype, not a
+diagnosis.</p>
+
+<h3>What it stores</h3>
+<ul>
+<li>Your login: the username you chose, and your password only as a hash, so nobody can read it.</li>
+<li>Your profile: a random id (like p7k3m2) and a display name, usually your first name and initial.</li>
+<li>What the study VPN on your phone recorded: when the phone was online, how much traffic it had, and the names of
+the sites and apps it contacted (like youtube.com). Not what you read, watch, write or search, not your messages or
+passwords (they are encrypted), and not where you are.</li>
+<li>Your answers about your usual week, your devices and the times you are away, and what your clinicians write:
+notes and the care plan.</li>
+<li>That you agreed to take part, when, and which version of the study information you saw. For a person under 18,
+also who confirmed that the parents agreed.</li>
+<li>A log of who made, used or revoked a login link and when, without the links and passwords.</li>
+</ul>
+<p>An email address entered for an invite link is used once to send the link through Resend, and not stored.</p>
+
+<h3>Where it is stored and for how long</h3>
+<p>On a small computer run by the study team. The portal is only reachable inside the study's private network
+(Tailscale, for the clinicians and the study team) and through the study VPN on the participants' phones, not from the
+open internet. Your data is kept while you take part. When you stop, or ask us to, the study team deletes it. The
+record that you agreed to take part is kept, as proof of your consent. The log of login links stays too: it has
+usernames and your random id, but no names, links or passwords.</p>
+
+<h3>Who sees it</h3>
+<ul>
+<li>You see your own days, your week and your devices.</li>
+<li>The clinicians in the study see your days, how they compare with what is typical, the notes and the care plan, and
+visits to crisis or self-harm sites, so they can support you quickly. The clinicians assigned to you also make your
+invite and reset links.</li>
+<li>A parent sees your days and the care plan too, but only with a parent login for you.</li>
+<li>If it is switched on for you, a week of your usual days goes into the typical range that other people in the study
+are compared with. Their clinicians and parents see the range, not your days, and your name only if they can see your
+days anyway. It is off until someone who manages your profile switches it on. If you don't want it, tell your clinician.
+When your data is deleted, your days leave the range too.</li>
+<li>The study team (Karla Ruggaber and Thierry Suhner) runs the computer and can open the data, for example to fix a
+problem.</li>
+<li>The portal has an assistant that explains the data when someone asks it. Its answers may be written by Anthropic's
+Claude in the USA, which then receives the data the answer needs together with the question. We replace your name
+before that, but we can't catch every way of writing it, so the portal asks not to write full names.</li>
+<li>Clinicians can get emails about new observations. These name nobody unless a clinician switches names on; then they
+contain your display name, which goes through Resend, the service that sends our emails. They never contain values,
+times or sites.</li>
+</ul>
+<p>We don't sell your data, don't use it for advertising, and apart from the assistant and Resend above we don't give
+it to anyone else.</p>
+
+<h3>Stopping</h3>
+<p>Taking part is voluntary. You can stop at any time: switch off the study VPN and tell your clinician or the study
+team.</p>
+
+<h2 id="fitbit">Your Fitbit</h2>
+<p>This part explains what happens with your Fitbit data when you connect your Fitbit to the Meanwhile research
+prototype. Connecting is optional, and only you can do it, from "My week" in the portal.</p>
+
+<h2>What we fetch</h2>
+<p>Only your sleep, read-only, through the Google Health API. For each night we store:</p>
+<ul>
+<li>when the sleep started and ended;</li>
+<li>the sleep stages (awake, light, deep, REM, or asleep and restless for older logs) and short awakenings;</li>
+<li>minutes asleep, awake, in the sleep period and after waking up, and how often you woke up;</li>
+<li>the time it took to fall asleep, which Fitbit only gives for logs edited by hand;</li>
+<li>whether the log was edited by hand, the kind of sleep log, and the name of the device that recorded it.</li>
+</ul>
+<p>Naps are skipped, and for each night only the main sleep is kept. When you connect, the last 90 days are fetched,
+and after that new nights about once an hour. We don't fetch heart rate, steps or any other data, and we can't write
+anything to your Google account.</p>
+
+<h2>Where it is stored and for how long</h2>
+<p>On a small computer run by the study team, which is only reachable inside the study's private network. Your Google
+login for this connection is stored there too, so the hourly fetch works. Your nights are kept as long as you stay
+connected, and deleted when you disconnect or your profile is deleted.</p>
+
+<h2>Who sees it</h2>
+<ul>
+<li>You always see your own sleep.</li>
+<li>The clinicians in the study, only if you tick the box for it. It's off until you tick it, and you can change it any
+time.</li>
+<li>Your parents, only if you tick the box for it.</li>
+<li>The study team (Karla Ruggaber and Thierry Suhner) runs the computer your nights are stored on and can open them,
+for example to fix a problem.</li>
+<li>For the bachelor thesis, your nights are compared with the network only if you tick the box for it. Only totals over
+all nights appear in the thesis, never single nights.</li>
+<li>The assistant in the portal, only if you tick the box for it. It then gets your nights for all the days the portal
+has network data for, which can be months (when you fell asleep and woke up, and when and how long you were awake),
+and only when you or someone who may see your nights anyway asks it something. Its answers may be written by Anthropic's Claude in the USA, which then receives
+these nights together with the question.</li>
+</ul>
+<p>We don't sell your data, don't use it for advertising, and apart from the assistant above we don't give your nights
+to anyone else. The emails to clinicians (see the portal part) never contain them.</p>
+
+<h2>Google's rules</h2>
+<p>Meanwhile's use and transfer of information received from Google APIs will adhere to the
+<a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>,
+including the Limited Use requirements.</p>
+
+<h2>Disconnecting and deleting</h2>
+<p>You can disconnect your Fitbit in "My week" at any time. The portal then removes its access at Google and deletes all
+Fitbit nights it stored about you. The same happens when your profile is deleted. If your nights were part of the
+comparison for the thesis, we also delete the copies we made for it. Totals that are already in the thesis stay, since
+they don't contain single nights.</p>
+<p>You can also remove the access yourself in your Google account:
+<a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>.</p>
+
+<h2>Contact</h2>
+<p>For questions, or to have your data deleted, write to <a href="mailto:cmnthif@gmail.com">cmnthif@gmail.com</a>.</p>
+</body></html>

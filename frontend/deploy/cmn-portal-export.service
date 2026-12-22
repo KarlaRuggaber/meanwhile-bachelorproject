@@ -1,0 +1,9 @@
+[Unit]
+Description=Portal: day records of the real people (frontend/deploy/portal-export-real)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/portal-export-real
+Nice=10

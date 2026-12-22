@@ -1,0 +1,45 @@
+# /etc/systemd/system/tapingest.service
+# Live ingest: tapcap capture files -> app/processed_parquet/<dataset>/
+# Paths assume the project repo is cloned to /opt/can-my-network (see process/Deployment.md).
+
+[Unit]
+Description=tapingest: live PCAP -> 5-minute Parquet for the analysis app
+After=network-online.target tapcap@eno1.service
+
+[Service]
+Type=simple
+User=tapingest
+Group=tapingest
+# Read access to /var/lib/tapcap/ready (owned by tapcap, mode 750)
+SupplementaryGroups=tapcap
+Environment=TZ=Europe/Zurich
+Environment=PYTHONUNBUFFERED=1
+WorkingDirectory=/opt/can-my-network/app_pcap_to_dsm5
+# One --watch per capture folder: home WiFi (eno1), simulated devices (br-sim), phones on the VPN (wg0).
+# Second --devices: real devices, gateway-local and root-only (ingest/README.md "Real devices").
+# --gateway-ip / --lan-net: one per network, so the background filter knows all three (MobileDataVPN.md 5.5).
+ExecStart=/opt/can-my-network/app_pcap_to_dsm5/.venv/bin/python ingest/tapingest.py \
+    --watch /var/lib/tapcap/ready \
+    --watch /var/lib/tapcap/sim/ready \
+    --watch /var/lib/tapcap/vpn/ready \
+    --devices /opt/can-my-network/traffic-runner/config/devices.csv \
+    --devices /etc/tapingest/devices.real.csv \
+    --out /opt/can-my-network/app_pcap_to_dsm5/app/processed_parquet \
+    --state /var/lib/tapingest/state.sqlite --since 2026-10-16T17:09 \
+    --gateway-ip 10.42.0.1 --gateway-ip 10.42.1.1 --gateway-ip 10.42.2.1 \
+    --lan-net 10.42.0.0/24 --lan-net 10.42.1.0/24 --lan-net 10.42.2.0/24 \
+    --exclude-mac 00:00:00:00:00:00
+# ^ replace with the access point's MAC (see /var/lib/misc/dnsmasq.leases); repeat for other infrastructure devices.
+StateDirectory=tapingest
+Restart=on-failure
+RestartSec=5
+
+# Hardening: only the output folder and the state dir are writable
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/opt/can-my-network/app_pcap_to_dsm5/app/processed_parquet
+
+[Install]
+WantedBy=multi-user.target

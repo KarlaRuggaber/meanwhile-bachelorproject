@@ -1,0 +1,11 @@
+[Unit]
+Description=Portal: email clinicians what is new (frontend/deploy/portal-notify)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/portal-notify
+Nice=10
+# a hanging mail server must not stop the hourly runs; the script ends the run inside the container after 5 minutes
+TimeoutStartSec=10min

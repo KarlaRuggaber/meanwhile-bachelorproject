@@ -1,0 +1,25 @@
+#!/bin/bash
+# /usr/local/bin/portal-export-real: day records of the real people for the portal, computed on the
+# gateway (HP, 32 GB). Run by cmn-portal-export.timer every hour; finished days stay cached, only days
+# with new partitions (usually today) are computed again.
+# Datasets: every dataset in the gateway-local real-devices file. The simulated people are left alone:
+# their records come from the evaluation tables on the laptop (sync-gateway.sh).
+# Arguments are passed to the export, e.g. `sudo portal-export-real --force` recomputes every day.
+# Site kinds (05.12., process/AISiteCategories.md): sites the classification calls "social" count as networks in
+# F1_DistinctSocial and F2_MeanSocialDurSec, for the real people only (the simulated people keep the thesis lists).
+# Switching it on or off recomputes every day once. Off: CMN_CRITERIA_SITE_KINDS=0 in the environment of the unit.
+set -euo pipefail
+DEVICES=/etc/tapingest/devices.real.csv
+DS=$(awk -F, '$1 !~ /^#/ && $1 != "device" && $5 != "" {print $5}' "$DEVICES" | sort -u | tr '\n' ' ')
+[ -n "${DS// /}" ] || { echo "no real datasets in $DEVICES"; exit 0; }
+exec docker run --rm --name cmn-portal-export --network none --memory 4g \
+  -e TZ=Europe/Zurich -e CMN_DATA=/data -e CMN_CACHE=/data/cache -e CMN_HOME=/data/home \
+  -e CMN_PROCESSED=/data/processed_parquet -e CMN_RUN=/data/run \
+  -e CMN_CRITERIA_SITE_KINDS="${CMN_CRITERIA_SITE_KINDS:-1}" \
+  -v /var/lib/cmn-portal/cache:/data/cache \
+  -v /var/lib/cmn-portal-v3/home:/data/home:ro \
+  -v /opt/can-my-network/app_pcap_to_dsm5/app/processed_parquet:/data/processed_parquet:ro \
+  -v /var/lib/traffic-executor:/data/run:ro \
+  -v /opt/can-my-network/app_pcap_to_dsm5/app:/repo/app_pcap_to_dsm5/app:ro \
+  -v /opt/can-my-network/traffic-runner/config/devices.csv:/repo/traffic-runner/config/devices.csv:ro \
+  cmn-portal-v3:latest python -m cmn_frontend.export "$@" $DS

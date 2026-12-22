@@ -1,0 +1,23 @@
+[Unit]
+Description=tapcap capture on %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tapcap
+Group=tapcap
+ExecStartPre=+/usr/sbin/ip link set dev %i up promisc on
+ExecStartPre=-+/usr/sbin/ethtool -K %i gro off lro off gso off tso off
+ExecStart=/usr/local/bin/tapcap --iface %i --out-dir /var/lib/tapcap --rotate-secs 60 --rotate-mb 512 --buffer-mb 512
+AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/tapcap
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

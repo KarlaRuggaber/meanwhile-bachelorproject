@@ -1,0 +1,13 @@
+#!/bin/bash
+# Points the VPN name to the home line: A record = public IPv4 of the line (the
+# home router forwards UDP 51820 to the gateway), AAAA record = the gateway's own public IPv6. Both are
+# given explicitly, DuckDNS does not guess.
+set -euo pipefail
+. /etc/duckdns.env
+V4=$(curl -4 -fsS --max-time 15 https://api.ipify.org || true)
+V6=$(ip -6 -o addr show dev wlp0s20f3 scope global | grep mngtmpaddr | awk "{print \$4}" | cut -d/ -f1 | head -1 || true)
+[[ "$V4" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || V4=""
+[ -n "$V4$V6" ] || { echo "neither public IPv4 nor IPv6 found"; exit 1; }
+r=$(curl -4 -fsS --max-time 20 "https://www.duckdns.org/update?domains=${DUCKDNS_DOMAIN}&token=${DUCKDNS_TOKEN}&ip=${V4}&ipv6=${V6}")
+echo "duckdns ${DUCKDNS_DOMAIN} -> A ${V4:-none}, AAAA ${V6:-none}: ${r}"
+[ "$r" = "OK" ]

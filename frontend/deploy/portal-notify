@@ -1,0 +1,11 @@
+#!/bin/bash
+# /usr/local/bin/portal-notify: email clinicians what is new (daily digest, crisis or self-harm sites right away).
+# Run by cmn-notify.timer every hour at :25, after the export (:10). What is sent, to whom and when:
+# frontend/backend/cmn_frontend/notify.py and process/Notifications.md.
+# The SMTP settings are in /etc/default/cmn-notify (root, 600), which the container reads itself (docker-compose.yml,
+# env_file), so the "Send test message" button in Settings works too. After changing that file the container must be
+# recreated: sudo docker compose -f /opt/cmn-portal-v3/frontend/deploy/docker-compose.yml up -d
+# Arguments are passed on, e.g. `sudo portal-notify --dry-run`.
+set -euo pipefail
+docker inspect -f '{{.State.Running}}' cmn-portal-v3 2>/dev/null | grep -q true || { echo "cmn-portal-v3 is not running"; exit 1; }
+exec docker exec cmn-portal-v3 timeout 5m python -m cmn_frontend.notify run "$@"

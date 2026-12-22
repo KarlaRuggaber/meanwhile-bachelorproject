@@ -1,0 +1,36 @@
+{
+ "demo-clinician": {
+  "role": "multi",
+  "label": "Clinician",
+  "sees": "Ben, Maria and Carl: flags, the DSM-5 model, care plans and notes",
+  "profiles": [
+   "ben",
+   "maria",
+   "carl"
+  ]
+ },
+ "ben": {
+  "role": "single",
+  "label": "Ben",
+  "sees": "his own view: daily rhythm and usual days, no diagnosis or criteria",
+  "profiles": [
+   "ben"
+  ]
+ },
+ "maria": {
+  "role": "single",
+  "label": "Maria",
+  "sees": "her own view: daily rhythm and usual days, no diagnosis, criteria or crisis sites",
+  "profiles": [
+   "maria"
+  ]
+ },
+ "carl": {
+  "role": "single",
+  "label": "Carl",
+  "sees": "his own view: daily rhythm and usual days, no diagnosis or criteria",
+  "profiles": [
+   "carl"
+  ]
+ }
+}

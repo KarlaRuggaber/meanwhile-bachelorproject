@@ -1,0 +1,9 @@
+[Unit]
+Description=Categories of new hostnames, every hour after the export
+
+[Timer]
+OnCalendar=*-*-* *:40:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
